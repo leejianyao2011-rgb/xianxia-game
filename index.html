@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>沧溟问剑 · HD-2D 修仙原型</title>
+  <style>
+    :root {
+      --gold: #e6c67c;
+      --gold-dim: rgba(230, 198, 124, 0.45);
+      --jade: #59d9c5;
+      --crimson: #e05a5a;
+      --ink: rgba(14, 19, 28, 0.78);
+      --ink-solid: #0f1520;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d141d;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Serif SC", serif;
+      color: #f3efe6;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Cinematic HD-2D subtle vignette */
+    #vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 56%, rgba(8,12,20,0.48) 100%);
+      z-index: 5;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    /* Cultivator Status Panel */
+    .status-card {
+      pointer-events: auto;
+      background: var(--ink);
+      border: 1px solid var(--gold-dim);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      min-width: 190px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .status-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .char-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--gold);
+    }
+
+    .realm-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(89, 217, 197, 0.16);
+      border: 1px solid rgba(89, 217, 197, 0.45);
+      color: #a9f5e8;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: #d6d0c4;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.2s ease;
+    }
+
+    .hp-fill { background: linear-gradient(90deg, #b83b3b, #ef6d6d); }
+    .qi-fill { background: linear-gradient(90deg, #2a9d8f, #6ff7e2); }
+    .xp-fill { background: linear-gradient(90deg, #b88b35, #f5d88c); }
+
+    /* Top-right controls */
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill-info {
+      background: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: #dfd9cc;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .diag-btn {
+      appearance: none;
+      border: 1px solid rgba(230, 198, 124, 0.65);
+      background: linear-gradient(135deg, rgba(22, 34, 48, 0.92), rgba(14, 22, 34, 0.92));
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .diag-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Floating toast / area prompt */
+    #toast-area {
+      position: fixed;
+      top: calc(68px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .toast-msg {
+      display: inline-block;
+      background: rgba(12, 18, 28, 0.82);
+      border: 1px solid var(--gold-dim);
+      color: #f7ebd2;
+      padding: 6px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      letter-spacing: 1px;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: all 0.3s ease;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Bottom controls */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+    }
+
+    /* Virtual Joystick */
+    #joystick-zone {
+      pointer-events: auto;
+      position: relative;
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.06) 0%, rgba(16,24,36,0.48) 70%);
+      border: 1.5px solid rgba(230, 198, 124, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 8px;
+      margin-bottom: 6px;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(246, 224, 168, 0.9), rgba(160, 122, 56, 0.85));
+      border: 2px solid rgba(255, 245, 214, 0.8);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    /* Action Buttons */
+    .action-cluster {
+      pointer-events: auto;
+      position: relative;
+      width: 186px;
+      height: 148px;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .act-btn {
+      position: absolute;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-dim);
+      background: radial-gradient(circle at 35% 30%, rgba(34, 50, 68, 0.88), rgba(13, 20, 30, 0.92));
+      color: #f7ebd2;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .act-btn:active {
+      transform: scale(0.92);
+      border-color: var(--jade);
+    }
+
+    .act-btn .sub {
+      font-size: 10px;
+      font-weight: 400;
+      color: #a9d6cf;
+      margin-top: 1px;
+    }
+
+    #btn-attack {
+      right: 4px;
+      bottom: 6px;
+      width: 76px;
+      height: 76px;
+      font-size: 17px;
+      border-color: rgba(230, 198, 124, 0.85);
+      background: radial-gradient(circle at 35% 30%, rgba(72, 52, 24, 0.9), rgba(24, 18, 14, 0.94));
+      color: #ffe8a8;
+    }
+
+    #btn-dash {
+      right: 92px;
+      bottom: 10px;
+      width: 58px;
+      height: 58px;
+      font-size: 14px;
+    }
+
+    #btn-meditate {
+      right: 16px;
+      bottom: 92px;
+      width: 56px;
+      height: 56px;
+      font-size: 13px;
+    }
+
+    #btn-interact {
+      right: 88px;
+      bottom: 84px;
+      width: 58px;
+      height: 58px;
+      font-size: 13px;
+      border-color: rgba(89, 217, 197, 0.85);
+      color: #b7fff3;
+      display: none;
+    }
+
+    /* Portrait Advisory Banner */
+    #portrait-banner {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(9, 14, 22, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .portrait-card {
+      max-width: 320px;
+      background: #141d2b;
+      border: 1px solid var(--gold-dim);
+      border-radius: 16px;
+      padding: 22px 20px;
+    }
+
+    .portrait-card h3 {
+      margin: 0 0 8px;
+      color: var(--gold);
+      font-size: 18px;
+    }
+
+    .portrait-card p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #d0d7e2;
+    }
+
+    .portrait-card button {
+      background: rgba(230, 198, 124, 0.16);
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    @media (orientation: portrait) {
+      #portrait-banner.active {
+        display: flex;
+      }
+      .status-card {
+        min-width: 150px;
+        padding: 6px 9px;
+      }
+      .pill-info {
+        display: none;
+      }
+    }
+
+    /* Diagnostic Modal */
+    #diag-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(6, 10, 16, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      align-items: center;
+      justify-content: center;
+      padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    #diag-modal.open {
+      display: flex;
+    }
+
+    .diag-box {
+      width: min(560px, 100%);
+      max-height: 86vh;
+      background: #121a27;
+      border: 1px solid var(--gold-dim);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .diag-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .diag-head h3 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--gold);
+    }
+
+    .diag-close {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #diag-content {
+      padding: 12px 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #d8e4f0;
+      white-space: pre-wrap;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .diag-foot {
+      padding: 10px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #c99d45, #e6c67c);
+      color: #101622;
+      border: none;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e6ecf5;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Loading Overlay */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at center, #182536 0%, #0b111a 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.45s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-logo {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 8px;
+      color: var(--gold);
+      text-shadow: 0 0 24px rgba(230, 198, 124, 0.4);
+      margin-bottom: 10px;
+    }
+
+    .title-sub {
+      font-size: 13px;
+      letter-spacing: 3px;
+      color: #9bb8c4;
+      margin-bottom: 20px;
+    }
+
+    #loading-status {
+      font-size: 12px;
+      color: #7ea3b5;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="vignette"></div>
+
+  <div id="loading-screen">
+    <div class="title-logo">沧溟问剑</div>
+    <div class="title-sub">HD-2D 仙侠世界 · 云端部署版 v0.1</div>
+    <div id="loading-status">正在绘制 512×512 八向角色图集与交叉面片竹林...</div>
+  </div>
+
+  <div id="portrait-banner" class="active">
+    <div class="portrait-card">
+      <h3>建议横屏御剑</h3>
+      <p>《沧溟问剑》针对 iPhone / iPad 横屏进行了 HD-2D 景深与双指触控优化。将设备横过来即可获得完整视野。</p>
+      <button id="dismiss-portrait">仍以竖屏试玩</button>
+    </div>
+  </div>
+
+  <div id="toast-area">
+    <div id="toast-msg" class="toast-msg">初入沧溟山 · 问剑台</div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="status-card">
+        <div class="status-header">
+          <span class="char-name">青冥散修</span>
+          <span class="realm-badge" id="realm-text">炼气一层</span>
+        </div>
+        <div class="bar-row">
+          <span>气血</span>
+          <div class="bar-track"><div class="bar-fill hp-fill" id="hp-bar" style="width:100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <span>灵力</span>
+          <div class="bar-track"><div class="bar-fill qi-fill" id="qi-bar" style="width:100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <span>修为</span>
+          <div class="bar-track"><div class="bar-fill xp-fill" id="xp-bar" style="width:18%"></div></div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="pill-info" id="fps-pill">FPS: -- | 朝向: 南</div>
+        <button class="diag-btn" id="open-diag">🩺 一键诊断</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="joystick-zone" aria-label="移动摇杆">
+        <div id="joystick-knob"></div>
+      </div>
+
+      <div class="action-cluster">
+        <button class="act-btn" id="btn-interact">参悟<span class="sub">问剑台</span></button>
+        <button class="act-btn" id="btn-meditate">吐纳<span class="sub">聚气</span></button>
+        <button class="act-btn" id="btn-dash">身法<span class="sub">疾行</span></button>
+        <button class="act-btn" id="btn-attack">问剑<span class="sub">剑气</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="diag-modal">
+    <div class="diag-box">
+      <div class="diag-head">
+        <h3>🩺 一键诊断报告（发给 Gemini / ChatGPT 排错）</h3>
+        <button class="diag-close" id="close-diag">×</button>
+      </div>
+      <div id="diag-content">正在采集设备与渲染数据...</div>
+      <div class="diag-foot">
+        <button class="btn-secondary" id="refresh-diag">重新检测</button>
+        <button class="btn-primary" id="copy-diag">📋 复制诊断报告</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js r128 from cdnjs for reliable GitHub Pages & iOS Safari WebGL rendering -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. Global Diagnostics & Error Capture
+      // ==========================================
+      const DIAG = {
+        version: '沧溟问剑 HD-2D v0.1-GitHub',
+        buildDate: '2026-12',
+        rendererMode: 'Initializing',
+        webglRenderer: 'Unknown',
+        webglVendor: 'Unknown',
+        maxTextureSize: 0,
+        spriteConfig: '8-Direction × 512×512 (2048×1024 Atlas)',
+        spriteReady: false,
+        foliageCards: 0,
+        fps: 0,
+        avgFrameMs: 0,
+        errors: []
+      };
+
+      window.addEventListener('error', (e) => {
+        DIAG.errors.push(`[Error] ${e.message} (${e.filename || 'inline'}:${e.lineno || 0})`);
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        DIAG.errors.push(`[Promise] ${e.reason ? String(e.reason) : 'Unknown rejection'}`);
+      });
+
+      // UI refs
+      const toastEl = document.getElementById('toast-msg');
+      const fpsPill = document.getElementById('fps-pill');
+      const hpBar = document.getElementById('hp-bar');
+      const qiBar = document.getElementById('qi-bar');
+      const xpBar = document.getElementById('xp-bar');
+      const realmText = document.getElementById('realm-text');
+      const btnInteract = document.getElementById('btn-interact');
+      const loadingScreen = document.getElementById('loading-screen');
+      const loadingStatus = document.getElementById('loading-status');
+      const portraitBanner = document.getElementById('portrait-banner');
+
+      document.getElementById('dismiss-portrait').addEventListener('click', () => {
+        portraitBanner.classList.remove('active');
+      });
+
+      let toastTimer = null;
+      function showToast(text, duration = 2200) {
+        toastEl.textContent = text;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+      }
+
+      // ==========================================
+      // 2. Game State
+      // ==========================================
+      const REALMS = ['炼气一层', '炼气二层', '炼气三层', '炼气圆满', '筑基初期', '筑基中期', '金丹大道'];
+      const DIR_NAMES = ['南', '东南', '东', '东北', '北', '西北', '西', '西南'];
+
+      const state = {
+        x: 0,
+        z: 7.5,
+        vx: 0,
+        vz: 0,
+        dirIndex: 0, // 0:S, 1:SE, 2:E, 3:NE, 4:N, 5:NW, 6:W, 7:SW
+        hp: 100,
+        maxHp: 100,
+        qi: 100,
+        maxQi: 100,
+        xp: 18,
+        realmIdx: 0,
+        isMoving: false,
+        isMeditating: false,
+        dashTimer: 0,
+        dashCooldown: 0,
+        attackTimer: 0,
+        walkPhase: 0,
+        nearTarget: null
+      };
+
+      function updateHUD() {
+        hpBar.style.width = `${Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100))}%`;
+        qiBar.style.width = `${Math.max(0, Math.min(100, (state.qi / state.maxQi) * 100))}%`;
+        xpBar.style.width = `${Math.max(0, Math.min(100, state.xp))}%`;
+        realmText.textContent = REALMS[Math.min(state.realmIdx, REALMS.length - 1)];
+      }
+
+      function gainXp(amount, reason) {
+        state.xp += amount;
+        if (state.xp >= 100) {
+          state.xp -= 100;
+          if (state.realmIdx < REALMS.length - 1) {
+            state.realmIdx++;
+            state.hp = state.maxHp;
+            state.qi = state.maxQi;
+            showToast(`✨ 破境成功！踏入【${REALMS[state.realmIdx]}】`, 3000);
+          } else {
+            state.xp = 100;
+            showToast('✨ 剑意通神，已臻此界圆满！', 2500);
+          }
+        } else if (reason) {
+          showToast(reason, 1800);
+        }
+        updateHUD();
+      }
+
+      // ==========================================
+      // 3. Procedural 512x512 8-Direction Character Atlas (2048x1024)
+      // ==========================================
+      function create8DirCultivatorAtlas() {
+        const cell = 512;
+        const cols = 4;
+        const rows = 2;
+        const atlas = document.createElement('canvas');
+        atlas.width = cell * cols;  // 2048
+        atlas.height = cell * rows; // 1024
+        const ctx = atlas.getContext('2d');
+
+        // Direction mapping:
+        // 0: South (Front)  1: SE  2: East  3: NE
+        // 4: North (Back)   5: NW  6: West  7: SW
+        for (let d = 0; d < 8; d++) {
+          const col = d % cols;
+          const row = Math.floor(d / cols);
+          const ox = col * cell;
+          const oy = row * cell;
+
+          ctx.save();
+          ctx.translate(ox + cell / 2, oy + cell / 2);
+
+          const isBack = (d === 3 || d === 4 || d === 5);
+          const isSide = (d === 2 || d === 6);
+          const flipX = (d === 5 || d === 6 || d === 7) ? -1 : 1;
+          const threeQuarter = (d === 1 || d === 3 || d === 5 || d === 7);
+
+          ctx.scale(flipX, 1);
+
+          // Soft ambient spiritual halo behind character
+          const halo = ctx.createRadialGradient(0, -10, 20, 0, -10, 175);
+          halo.addColorStop(0, 'rgba(95, 226, 206, 0.22)');
+          halo.addColorStop(0.6, 'rgba(95, 226, 206, 0.05)');
+          halo.addColorStop(1, 'rgba(95, 226, 206, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, -10, 175, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sword on back (behind body when facing front/side, over back when facing away)
+          function drawBackSword() {
+            ctx.save();
+            ctx.rotate(isSide ? 0.22 : 0.48);
+            // Scabbard
+            const scabGrad = ctx.createLinearGradient(-12, -165, 12, 110);
+            scabGrad.addColorStop(0, '#1e3c4c');
+            scabGrad.addColorStop(0.5, '#2b5e6d');
+            scabGrad.addColorStop(1, '#152936');
+            ctx.fillStyle = scabGrad;
+            ctx.strokeStyle = '#d9b86c';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(-9, -120, 18, 225, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Sword Guard (护手)
+            ctx.fillStyle = '#e8c776';
+            ctx.beginPath();
+            ctx.ellipse(0, -122, 26, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#73531f';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Hilt & Jade Pommel
+            ctx.fillStyle = '#182430';
+            ctx.fillRect(-6, -165, 12, 42);
+            ctx.fillStyle = '#6cf0dc';
+            ctx.beginPath();
+            ctx.arc(0, -172, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#e8c776';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Sword Tassel (剑穗)
+            ctx.strokeStyle = '#65e8d4';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, -180);
+            ctx.quadraticCurveTo(22, -165, 28, -130);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (!isBack) drawBackSword();
+
+          // Boots / Lower shadow
+          ctx.fillStyle = '#1b222e';
+          const footSpread = isSide ? 14 : 26;
+          ctx.beginPath();
+          ctx.ellipse(-footSpread, 198, 22, 13, 0, 0, Math.PI * 2);
+          ctx.ellipse(footSpread, 198, 22, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Inner Under-Robe (深墨青内衬)
+          const innerGrad = ctx.createLinearGradient(0, -50, 0, 196);
+          innerGrad.addColorStop(0, '#1c3244');
+          innerGrad.addColorStop(1, '#101d29');
+          ctx.fillStyle = innerGrad;
+          ctx.beginPath();
+          const robeWidth = isSide ? 56 : (threeQuarter ? 74 : 84);
+          ctx.moveTo(-robeWidth * 0.55, -52);
+          ctx.lineTo(robeWidth * 0.55, -52);
+          ctx.quadraticCurveTo(robeWidth * 1.05, 80, robeWidth * 0.92, 192);
+          ctx.lineTo(-robeWidth * 0.92, 192);
+          ctx.quadraticCurveTo(-robeWidth * 1.05, 80, -robeWidth * 0.55, -52);
+          ctx.closePath();
+          ctx.fill();
+
+          // Outer White-Cyan Cultivator Robe (月白青岚道袍)
+          const robeGrad = ctx.createLinearGradient(-robeWidth, -65, robeWidth, 190);
+          robeGrad.addColorStop(0, '#f4f8fa');
+          robeGrad.addColorStop(0.55, '#d5e9ee');
+          robeGrad.addColorStop(1, '#7fb4bf');
+          ctx.fillStyle = robeGrad;
+          ctx.strokeStyle = '#254252';
+          ctx.lineWidth = 4;
+
+          ctx.beginPath();
+          ctx.moveTo(-robeWidth * 0.62, -62);
+          ctx.lineTo(robeWidth * 0.62, -62);
+          ctx.quadraticCurveTo(robeWidth * 1.15, 70, robeWidth * 1.02, 180);
+          ctx.quadraticCurveTo(0, 198, -robeWidth * 1.02, 180);
+          ctx.quadraticCurveTo(-robeWidth * 1.15, 70, -robeWidth * 0.62, -62);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Cloud-scroll golden trim along bottom hem (云纹金边)
+          ctx.strokeStyle = 'rgba(222, 185, 102, 0.9)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-robeWidth * 0.95, 162);
+          ctx.quadraticCurveTo(0, 178, robeWidth * 0.95, 162);
+          ctx.stroke();
+
+          // Crossed lapel collar (交领右衽) for front/3-quarter views
+          if (!isBack) {
+            ctx.strokeStyle = '#235968';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(-26, -64);
+            ctx.lineTo(14, 16);
+            ctx.moveTo(26, -64);
+            ctx.lineTo(-4, -8);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#e6c67c';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-22, -62);
+            ctx.lineTo(12, 14);
+            ctx.stroke();
+          }
+
+          // Wide flowing sleeves (广袖)
+          const sleeveGrad = ctx.createLinearGradient(0, -58, 0, 80);
+          sleeveGrad.addColorStop(0, '#eef5f7');
+          sleeveGrad.addColorStop(0.7, '#badde3');
+          sleeveGrad.addColorStop(1, '#4d8f9d');
+          ctx.fillStyle = sleeveGrad;
+          ctx.strokeStyle = '#244150';
+          ctx.lineWidth = 3.5;
+
+          if (!isSide) {
+            // Left sleeve
+            ctx.beginPath();
+            ctx.moveTo(-robeWidth * 0.55, -58);
+            ctx.quadraticCurveTo(-robeWidth * 1.28, -5, -robeWidth * 1.18, 72);
+            ctx.quadraticCurveTo(-robeWidth * 0.72, 86, -robeWidth * 0.52, 42);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Right sleeve
+            ctx.beginPath();
+            ctx.moveTo(robeWidth * 0.55, -58);
+            ctx.quadraticCurveTo(robeWidth * 1.28, -5, robeWidth * 1.18, 72);
+            ctx.quadraticCurveTo(robeWidth * 0.72, 86, robeWidth * 0.52, 42);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Side single layered broad sleeve
+            ctx.beginPath();
+            ctx.moveTo(6, -54);
+            ctx.quadraticCurveTo(72, 0, 58, 76);
+            ctx.quadraticCurveTo(10, 88, -14, 38);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Waist Sash (束腰锦带) & Jade Pendant (灵玉佩)
+          ctx.fillStyle = '#183445';
+          ctx.strokeStyle = '#e5c273';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-robeWidth * 0.62, 12, robeWidth * 1.24, 24, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          // Flowing ribbon tails from waist
+          ctx.fillStyle = '#388595';
+          ctx.beginPath();
+          ctx.moveTo(-10, 35);
+          ctx.quadraticCurveTo(-24, 95, -18, 152);
+          ctx.lineTo(-2, 146);
+          ctx.quadraticCurveTo(-4, 92, 4, 35);
+          ctx.closePath();
+          ctx.fill();
+
+          if (!isBack) {
+            // Jade waist ornament
+            ctx.fillStyle = '#6cf0dc';
+            ctx.strokeStyle = '#e8c776';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(isSide ? 16 : 20, 44, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // Neck
+          ctx.fillStyle = '#f3d4be';
+          ctx.fillRect(-13, -86, 26, 28);
+
+          // Flowing Long Hair (Behind head)
+          const hairGrad = ctx.createLinearGradient(0, -175, 0, 65);
+          hairGrad.addColorStop(0, '#181e2c');
+          hairGrad.addColorStop(0.7, '#212b3d');
+          hairGrad.addColorStop(1, '#111622');
+          ctx.fillStyle = hairGrad;
+          ctx.beginPath();
+          ctx.moveTo(-44, -132);
+          ctx.quadraticCurveTo(-56, -30, -40, 62);
+          ctx.quadraticCurveTo(0, 78, 40, 62);
+          ctx.quadraticCurveTo(56, -30, 44, -132);
+          ctx.closePath();
+          ctx.fill();
+
+          // Head Shape
+          ctx.fillStyle = isBack ? '#1c2434' : '#f7dcc8';
+          ctx.strokeStyle = '#3a2c26';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(0, -124, isSide ? 40 : 44, 48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Facial details (Front, 3/4, Side)
+          if (!isBack) {
+            const eyeOffsetX = isSide ? 18 : (threeQuarter ? 10 : 0);
+            // Eyebrows (剑眉)
+            ctx.strokeStyle = '#1b2230';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            if (isSide) {
+              ctx.beginPath();
+              ctx.moveTo(8, -136);
+              ctx.lineTo(28, -139);
+              ctx.stroke();
+              // Eye
+              ctx.fillStyle = '#182230';
+              ctx.beginPath();
+              ctx.ellipse(20, -122, 6, 7.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#8ef5e7';
+              ctx.beginPath();
+              ctx.arc(22, -124, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(-24 + eyeOffsetX, -135);
+              ctx.lineTo(-8 + eyeOffsetX, -138);
+              ctx.moveTo(8 + eyeOffsetX, -138);
+              ctx.lineTo(24 + eyeOffsetX, -135);
+              ctx.stroke();
+
+              // Eyes
+              ctx.fillStyle = '#182230';
+              ctx.beginPath();
+              ctx.ellipse(-16 + eyeOffsetX, -122, 6.5, 7.5, 0, 0, Math.PI * 2);
+              ctx.ellipse(16 + eyeOffsetX, -122, 6.5, 7.5, 0, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Spirit glint in eyes
+              ctx.fillStyle = '#9ffaf0';
+              ctx.beginPath();
+              ctx.arc(-14 + eyeOffsetX, -124, 2.3, 0, Math.PI * 2);
+              ctx.arc(18 + eyeOffsetX, -124, 2.3, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Subtle composed mouth
+              ctx.strokeStyle = '#a66b5d';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(-6 + eyeOffsetX, -98);
+              ctx.quadraticCurveTo(eyeOffsetX, -95, 6 + eyeOffsetX, -98);
+              ctx.stroke();
+            }
+
+            // Hair bangs (刘海与鬓发)
+            ctx.fillStyle = '#1a2232';
+            ctx.beginPath();
+            ctx.arc(0, -136, 46, Math.PI * 1.02, Math.PI * 1.98);
+            ctx.quadraticCurveTo(22, -148, 8, -132);
+            ctx.quadraticCurveTo(-2, -150, -14, -134);
+            ctx.quadraticCurveTo(-28, -148, -46, -134);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Topknot & Jade Hairpin Crown (高马尾与白玉发冠)
+          ctx.fillStyle = '#182030';
+          ctx.beginPath();
+          ctx.arc(0, -182, 20, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Gold-Jade Hair Crown
+          ctx.fillStyle = '#e8c776';
+          ctx.strokeStyle = '#73531f';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(-17, -190, 34, 16, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Hairpin needle
+          ctx.strokeStyle = '#70f2de';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(-36, -182);
+          ctx.lineTo(36, -182);
+          ctx.stroke();
+
+          // Flowing Hair Ribbon (青色飘带)
+          ctx.strokeStyle = '#53cbb9';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-12, -176);
+          ctx.quadraticCurveTo(-58, -148, -68, -90);
+          ctx.moveTo(12, -176);
+          ctx.quadraticCurveTo(54, -144, 62, -98);
+          ctx.stroke();
+
+          // If facing away, draw sword over the back
+          if (isBack) drawBackSword();
+
+          ctx.restore();
+        }
+
+        DIAG.spriteReady = true;
+        return atlas;
+      }
+
+      // ==========================================
+      // 4. Procedural Cross-Plane Foliage Textures (HD-2D Foliage Cards)
+      // ==========================================
+      function createBambooTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // 3 graceful bamboo stalks
+        const stalks = [
+          { x: 96, lean: -14, w: 12, h: 460 },
+          { x: 132, lean: 12, w: 14, h: 490 },
+          { x: 162, lean: 24, w: 10, h: 420 }
+        ];
+
+        stalks.forEach((s) => {
+          const segs = 7;
+          const segH = s.h / segs;
+          for (let i = 0; i < segs; i++) {
+            const y0 = 504 - i * segH;
+            const y1 = y0 - segH + 3;
+            const x0 = s.x + (s.lean * i) / segs;
+            const x1 = s.x + (s.lean * (i + 1)) / segs;
+            const g = ctx.createLinearGradient(x0 - s.w, y0, x0 + s.w, y0);
+            g.addColorStop(0, '#1f4938');
+            g.addColorStop(0.5, '#4c946b');
+            g.addColorStop(1, '#1a382b');
+            ctx.strokeStyle = g;
+            ctx.lineWidth = s.w * (1 - i * 0.06);
+            ctx.lineCap = 'butt';
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+
+            // Bamboo node ring
+            ctx.strokeStyle = '#9dd49a';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x1 - s.w * 0.65, y1);
+            ctx.lineTo(x1 + s.w * 0.65, y1);
+            ctx.stroke();
+
+            // Leaf tufts near upper nodes
+            if (i >= 2) {
+              for (let l = 0; l < 7; l++) {
+                const side = (l % 2 === 0 ? 1 : -1);
+                const ang = side * (0.35 + (l * 0.22));
+                const len = 34 + (l % 3) * 14;
+                ctx.save();
+                ctx.translate(x1, y1);
+                ctx.rotate(ang);
+                ctx.fillStyle = l % 2 === 0 ? '#3f8a5e' : '#65b37c';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(side * len * 0.5, -10, side * len, 6);
+                ctx.quadraticCurveTo(side * len * 0.5, 10, 0, 0);
+                ctx.fill();
+                ctx.restore();
+              }
+            }
+          }
+        });
+        return c;
+      }
+
+      function createPineTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Gnarled Xianxia Pine Trunk
+        ctx.strokeStyle = '#4a382c';
+        ctx.lineWidth = 34;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(256, 500);
+        ctx.bezierCurveTo(220, 390, 295, 290, 250, 145);
+        ctx.stroke();
+
+        // Branches
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(256, 330);
+        ctx.quadraticCurveTo(160, 285, 110, 270);
+        ctx.moveTo(265, 260);
+        ctx.quadraticCurveTo(360, 225, 415, 215);
+        ctx.moveTo(252, 185);
+        ctx.quadraticCurveTo(175, 145, 130, 135);
+        ctx.stroke();
+
+        // Layered Ink-Jade Pine Canopies
+        const pads = [
+          { x: 256, y: 112, rx: 145, ry: 52, col: '#1c4d41' },
+          { x: 142, y: 158, rx: 108, ry: 42, col: '#225d4c' },
+          { x: 375, y: 205, rx: 112, ry: 44, col: '#1a4a3f' },
+          { x: 122, y: 266, rx: 102, ry: 38, col: '#276855' },
+          { x: 256, y: 100, rx: 112, ry: 34, col: '#3a846b' }
+        ];
+        pads.forEach((p) => {
+          ctx.fillStyle = p.col;
+          for (let k = 0; k < 18; k++) {
+            const a = (k / 18) * Math.PI * 2;
+            const ox = Math.cos(a) * p.rx * 0.65;
+            const oy = Math.sin(a) * p.ry * 0.45;
+            ctx.beginPath();
+            ctx.ellipse(p.x + ox, p.y + oy, p.rx * 0.42, p.ry * 0.56, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        return c;
+      }
+
+      function createGrassTuftTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        for (let i = 0; i < 11; i++) {
+          const bx = 24 + i * 8;
+          const tipX = bx + (i - 5) * 6;
+          const tipY = 20 + Math.abs(i - 5) * 9;
+          ctx.strokeStyle = i % 3 === 0 ? '#79d6a3' : '#3d8864';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx, 124);
+          ctx.quadraticCurveTo(bx + (i - 5) * 2, 74, tipX, tipY);
+          ctx.stroke();
+        }
+        // Tiny glowing spirit flower dots
+        ctx.fillStyle = '#aefcf0';
+        ctx.beginPath();
+        ctx.arc(46, 36, 4.5, 0, Math.PI * 2);
+        ctx.arc(82, 42, 4, 0, Math.PI * 2);
+        ctx.fill();
+        return c;
+      }
+
+      function createGroundTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#253932';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 1800; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const r = 2 + Math.random() * 14;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(62, 102, 82, 0.18)' : 'rgba(22, 34, 30, 0.2)';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Subtle stone path flagstones
+        ctx.strokeStyle = 'rgba(205, 220, 210, 0.08)';
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 512; y += 64) {
+          for (let x = 0; x < 512; x += 64) {
+            ctx.strokeRect(x + 4, y + 4, 56, 56);
+          }
+        }
+        return c;
+      }
+
+      // ==========================================
+      // 5. Three.js HD-2D Engine Setup
+      // ==========================================
+      const container = document.getElementById('game-container');
+      let renderer, scene, camera;
+      let playerSprite, playerMaterial, playerShadow, slashArc, auraRing, altarSword, pondMesh;
+      let foliageMeshes = [];
+      let qiParticles, qiPositions;
+      let interactables = [];
+
+      function initThreeScene() {
+        if (typeof THREE === 'undefined') {
+          DIAG.rendererMode = 'Fallback (Three.js CDN 未加载)';
+          DIAG.errors.push('[CDN] Three.js failed to load. Check internet connection.');
+          loadingStatus.textContent = 'Three.js 网络加载失败，请点右上角【🩺 一键诊断】查看详情';
+          setTimeout(() => loadingScreen.classList.add('hidden'), 1400);
+          return false;
+        }
+
+        try {
+          renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            powerPreference: 'high-performance',
+            alpha: false
+          });
+        } catch (err) {
+          DIAG.rendererMode = 'WebGL Error';
+          DIAG.errors.push('[WebGL] ' + err.message);
+          loadingStatus.textContent = 'WebGL 初始化异常，请点【🩺 一键诊断】';
+          return false;
+        }
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        // Extract GPU info for Diagnostics
+        const gl = renderer.getContext();
+        DIAG.rendererMode = 'Three.js WebGL HD-2D';
+        DIAG.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbgInfo) {
+          DIAG.webglVendor = gl.getParameter(dbgInfo.UNMASKED_VENDOR_WEBGL);
+          DIAG.webglRenderer = gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL);
+        }
+
+        scene = new THREE.Scene();
+        // Atmospheric twilight-jade sky & exponential fog for HD-2D depth
+        scene.background = new THREE.Color(0x162433);
+        scene.fog = new THREE.FogExp2(0x182938, 0.024);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 160);
+        camera.position.set(0, 12, 20);
+
+        // Lighting: Warm Golden Sunset + Cool Jade Sky Fill
+        const hemiLight = new THREE.HemisphereLight(0x9bd7d1, 0x26332c, 0.85);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffdfb0, 1.55);
+        sunLight.position.set(18, 28, 16);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 75;
+        const d = 24;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        scene.add(sunLight);
+
+        // Ground Terrain
+        const groundTex = new THREE.CanvasTexture(createGroundTexture());
+        groundTex.wrapS = THREE.RepeatWrapping;
+        groundTex.wrapT = THREE.RepeatWrapping;
+        groundTex.repeat.set(12, 12);
+
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(90, 90),
+          new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.92, metalness: 0.05 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Center Stone Plaza & Sword Altar (问剑台)
+        const plazaMat = new THREE.MeshStandardMaterial({ color: 0x5c696c, roughness: 0.85 });
+        const plaza1 = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.4, 0.35, 32), plazaMat);
+        plaza1.position.set(0, 0.17, 0);
+        plaza1.receiveShadow = true;
+        plaza1.castShadow = true;
+        scene.add(plaza1);
+
+        const plaza2 = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.45, 24), new THREE.MeshStandardMaterial({ color: 0x738487, roughness: 0.78 }));
+        plaza2.position.set(0, 0.55, 0);
+        plaza2.receiveShadow = true;
+        plaza2.castShadow = true;
+        scene.add(plaza2);
+
+        // Glowing Rune Ring on Altar
+        const runeRing = new THREE.Mesh(
+          new THREE.RingGeometry(2.1, 2.45, 36),
+          new THREE.MeshBasicMaterial({ color: 0x67f2dd, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+        );
+        runeRing.rotation.x = -Math.PI / 2;
+        runeRing.position.set(0, 0.79, 0);
+        scene.add(runeRing);
+
+        // Levitating Ancient Jade Sword above Altar
+        altarSword = new THREE.Group();
+        const blade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 2.5, 4),
+          new THREE.MeshStandardMaterial({ color: 0x8afef0, emissive: 0x2ca89a, emissiveIntensity: 0.85, roughness: 0.2, metalness: 0.6 })
+        );
+        blade.rotation.x = Math.PI;
+        blade.position.y = 0.2;
+        altarSword.add(blade);
+
+        const guard = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.14, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0xe8c776, metalness: 0.8, roughness: 0.25 })
+        );
+        guard.position.y = 1.45;
+        altarSword.add(guard);
+
+        const hilt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 0.65, 8),
+          new THREE.MeshStandardMaterial({ color: 0x1b2d3c })
+        );
+        hilt.position.y = 1.82;
+        altarSword.add(hilt);
+
+        altarSword.position.set(0, 2.3, 0);
+        scene.add(altarSword);
+
+        const altarLight = new THREE.PointLight(0x5ef5df, 2.2, 16);
+        altarLight.position.set(0, 3.2, 0);
+        scene.add(altarLight);
+
+        interactables.push({
+          id: 'altar',
+          name: '问剑台',
+          actionLabel: '参悟',
+          x: 0,
+          z: 0,
+          radius: 4.5,
+          onInteract: () => {
+            gainXp(26, '⚔️ 参悟沧溟剑意，修为大进！');
+            spawnBurst(0, 2.0, 0);
+          }
+        });
+
+        // Spirit Lotus Pond (灵池) to the East
+        pondMesh = new THREE.Mesh(
+          new THREE.CircleGeometry(4.8, 32),
+          new THREE.MeshStandardMaterial({ color: 0x246d7a, emissive: 0x103b45, emissiveIntensity: 0.55, roughness: 0.15, metalness: 0.4 })
+        );
+        pondMesh.rotation.x = -Math.PI / 2;
+        pondMesh.position.set(11.5, 0.04, 2.5);
+        scene.add(pondMesh);
+
+        // Glowing Spirit Lanterns (灵石灯笼)
+        const lanternCoords = [
+          [-5.2, 5.2], [5.2, 5.2], [-5.2, -5.2], [5.2, -5.2],
+          [8.0, 6.2], [-9.0, 1.5]
+        ];
+        lanternCoords.forEach(([lx, lz]) => {
+          const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.2, 2.4, 6),
+            new THREE.MeshStandardMaterial({ color: 0x454f54, roughness: 0.9 })
+          );
+          post.position.set(lx, 1.2, lz);
+          post.castShadow = true;
+          scene.add(post);
+
+          const orb = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.32, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffd782 })
+          );
+          orb.position.set(lx, 2.65, lz);
+          scene.add(orb);
+
+          const pl = new THREE.PointLight(0xffcb6e, 1.3, 11);
+          pl.position.set(lx, 2.8, lz);
+          scene.add(pl);
+        });
+
+        // Spirit Herb (灵草) to the West
+        const herbGlow = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.45, 0),
+          new THREE.MeshStandardMaterial({ color: 0x80ffe8, emissive: 0x35d4bb, emissiveIntensity: 1.0 })
+        );
+        herbGlow.position.set(-10.5, 0.6, 3.2);
+        scene.add(herbGlow);
+
+        interactables.push({
+          id: 'herb',
+          name: '聚灵芝',
+          actionLabel: '采摘',
+          x: -10.5,
+          z: 3.2,
+          radius: 3.0,
+          onInteract: () => {
+            state.qi = state.maxQi;
+            state.hp = state.maxHp;
+            gainXp(18, '🌿 服下聚灵芝，气血灵力瞬间回满！');
+          }
+        });
+
+        // Cross-Plane Foliage Cards (交叉面片植被卡)
+        const bambooTex = new THREE.CanvasTexture(createBambooTexture());
+        const pineTex = new THREE.CanvasTexture(createPineTexture());
+        const grassTex = new THREE.CanvasTexture(createGrassTuftTexture());
+
+        function addCrossPlaneCard(tex, x, z, width, height, swayFactor) {
+          const mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            alphaTest: 0.35,
+            transparent: false,
+            side: THREE.DoubleSide,
+            roughness: 0.85
+          });
+          const group = new THREE.Group();
+          const geo = new THREE.PlaneGeometry(width, height);
+          const p1 = new THREE.Mesh(geo, mat);
+          p1.position.y = height / 2;
+          p1.castShadow = true;
+          const p2 = new THREE.Mesh(geo, mat);
+          p2.position.y = height / 2;
+          p2.rotation.y = Math.PI / 2;
+          p2.castShadow = true;
+          group.add(p1, p2);
+          group.position.set(x, 0, z);
+          group.rotation.y = Math.random() * Math.PI;
+          group.userData = { sway: swayFactor, phase: Math.random() * Math.PI * 2 };
+          scene.add(group);
+          foliageMeshes.push(group);
+          DIAG.foliageCards++;
+        }
+
+        // Place Bamboo Groves (竹林)
+        const bambooSpots = [
+          [-12, -8], [-10, -10], [-14, -5], [-9, -13], [-15, -11],
+          [11, -9], [14, -7], [13, -12], [9, -13], [16, -4],
+          [-14, 9], [-12, 12], [13, 10], [16, 7], [-17, 1]
+        ];
+        bambooSpots.forEach(([bx, bz]) => {
+          addCrossPlaneCard(bambooTex, bx, bz, 3.4, 6.8, 0.032);
+        });
+
+        // Place Ancient Spirit Pines (苍松)
+        const pineSpots = [
+          [-16, -15], [0, -16], [16, -14], [-19, -2], [19, -1], [-8, 15], [10, 15]
+        ];
+        pineSpots.forEach(([px, pz]) => {
+          addCrossPlaneCard(pineTex, px, pz, 7.2, 7.2, 0.015);
+        });
+
+        // Scatter Cross-Plane Spirit Grass Tufts (灵草丛)
+        for (let i = 0; i < 42; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 6.8 + Math.random() * 14;
+          const gx = Math.cos(ang) * rad;
+          const gz = Math.sin(ang) * rad;
+          // Keep clear of pond
+          if (Math.hypot(gx - 11.5, gz - 2.5) < 5.2) continue;
+          addCrossPlaneCard(grassTex, gx, gz, 1.35, 1.35, 0.055);
+        }
+
+        // Distant Ink-Wash Mountains (远山层峦剪影)
+        const mtnMat = new THREE.MeshBasicMaterial({ color: 0x101c28, fog: true });
+        for (let i = 0; i < 14; i++) {
+          const ang = (i / 14) * Math.PI * 2;
+          const dist = 48 + (i % 3) * 8;
+          const m = new THREE.Mesh(
+            new THREE.ConeGeometry(12 + (i % 4) * 4, 20 + (i % 5) * 6, 5),
+            mtnMat
+          );
+          m.position.set(Math.cos(ang) * dist, 9, Math.sin(ang) * dist);
+          scene.add(m);
+        }
+
+        // Floating Spirit Qi Particles (天地灵气粒子)
+        const pCount = 140;
+        const pGeo = new THREE.BufferGeometry();
+        qiPositions = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+          qiPositions[i * 3] = (Math.random() - 0.5) * 42;
+          qiPositions[i * 3 + 1] = 0.5 + Math.random() * 9;
+          qiPositions[i * 3 + 2] = (Math.random() - 0.5) * 42;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(qiPositions, 3));
+        const pMat = new THREE.PointsMaterial({
+          color: 0x8efcf0,
+          size: 0.22,
+          transparent: true,
+          opacity: 0.78
+        });
+        qiParticles = new THREE.Points(pGeo, pMat);
+        scene.add(qiParticles);
+
+        // ==========================================
+        // 6. Player 512x512 8-Direction Billboard Sprite
+        // ==========================================
+        const atlasCanvas = create8DirCultivatorAtlas();
+        const playerTex = new THREE.CanvasTexture(atlasCanvas);
+        playerTex.minFilter = THREE.LinearMipmapLinearFilter;
+        playerTex.magFilter = THREE.LinearFilter;
+        playerTex.repeat.set(1 / 4, 1 / 2);
+        playerTex.offset.set(0, 0.5);
+
+        playerMaterial = new THREE.MeshBasicMaterial({
+          map: playerTex,
+          transparent: true,
+          alphaTest: 0.12,
+          side: THREE.DoubleSide
+        });
+
+        playerSprite = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), playerMaterial);
+        playerSprite.position.set(state.x, 1.55, state.z);
+        scene.add(playerSprite);
+
+        // Ground Contact Shadow
+        playerShadow = new THREE.Mesh(
+          new THREE.CircleGeometry(0.85, 20),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38 })
+        );
+        playerShadow.rotation.x = -Math.PI / 2;
+        playerShadow.position.set(state.x, 0.06, state.z);
+        scene.add(playerShadow);
+
+        // Sword Qi Slash Arc VFX
+        slashArc = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 2.35, 24, 1, -Math.PI * 0.45, Math.PI * 0.9),
+          new THREE.MeshBasicMaterial({ color: 0x7efcf0, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+        );
+        slashArc.rotation.x = -Math.PI / 2;
+        slashArc.position.y = 1.1;
+        scene.add(slashArc);
+
+        // Meditation Qi Ring VFX
+        auraRing = new THREE.Mesh(
+          new THREE.RingGeometry(1.15, 1.4, 32),
+          new THREE.MeshBasicMaterial({ color: 0xf5d88c, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+        );
+        auraRing.rotation.x = -Math.PI / 2;
+        auraRing.position.y = 0.12;
+        scene.add(auraRing);
+
+        updatePlayerSpriteFrame(0);
+        setTimeout(() => {
+          loadingScreen.classList.add('hidden');
+          showToast('初入沧溟山 · 拖动左摇杆探索问剑台', 2800);
+        }, 450);
+
+        return true;
+      }
+
+      function updatePlayerSpriteFrame(dirIdx) {
+        if (!playerMaterial || !playerMaterial.map) return;
+        const col = dirIdx % 4;
+        const row = Math.floor(dirIdx / 4);
+        // CanvasTexture UV y=0 is bottom row (row 1), y=0.5 is top row (row 0)
+        playerMaterial.map.offset.set(col * 0.25, row === 0 ? 0.5 : 0.0);
+      }
+
+      function spawnBurst(bx, by, bz) {
+        for (let i = 0; i < 16; i++) {
+          const idx = (Math.floor(Math.random() * 140)) * 3;
+          qiPositions[idx] = bx + (Math.random() - 0.5) * 3;
+          qiPositions[idx + 1] = by + Math.random() * 2;
+          qiPositions[idx + 2] = bz + (Math.random() - 0.5) * 3;
+        }
+        qiParticles.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // ==========================================
+      // 7. Touch Joystick & Keyboard Controls
+      // ==========================================
+      const joyZone = document.getElementById('joystick-zone');
+      const joyKnob = document.getElementById('joystick-knob');
+      const joyInput = { x: 0, y: 0, active: false, touchId: null };
+      const keys = {};
+
+      function handleJoyMove(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyInput.x = dx / maxR;
+        joyInput.y = dy / maxR;
+      }
+
+      function resetJoy() {
+        joyInput.active = false;
+        joyInput.touchId = null;
+        joyInput.x = 0;
+        joyInput.y = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      joyZone.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        joyInput.active = true;
+        joyInput.touchId = t.identifier;
+        handleJoyMove(t.clientX, t.clientY);
+      }, { passive: false });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!joyInput.active) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === joyInput.touchId) {
+            handleJoyMove(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('touchend', (e) => {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === joyInput.touchId) resetJoy();
+        }
+      });
+
+      // Mouse support for desktop / iPad trackpad
+      joyZone.addEventListener('mousedown', (e) => {
+        joyInput.active = true;
+        handleJoyMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (joyInput.active && joyInput.touchId === null) handleJoyMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', () => {
+        if (joyInput.touchId === null) resetJoy();
+      });
+
+      window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+      window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+      // Action Buttons
+      document.getElementById('btn-attack').addEventListener('click', () => {
+        if (state.qi < 8) {
+          showToast('灵力不足，请点击【吐纳】恢复！', 1600);
+          return;
+        }
+        state.isMeditating = false;
+        state.qi = Math.max(0, state.qi - 8);
+        state.attackTimer = 0.32;
+        updateHUD();
+        gainXp(6, null);
+      });
+
+      document.getElementById('btn-dash').addEventListener('click', () => {
+        if (state.dashCooldown > 0) return;
+        if (state.qi < 12) {
+          showToast('灵力不足，无法施展御风身法', 1500);
+          return;
+        }
+        state.isMeditating = false;
+        state.qi = Math.max(0, state.qi - 12);
+        state.dashTimer = 0.24;
+        state.dashCooldown = 0.85;
+        updateHUD();
+        showToast('💨 御风疾行！', 900);
+      });
+
+      document.getElementById('btn-meditate').addEventListener('click', () => {
+        state.isMeditating = !state.isMeditating;
+        showToast(state.isMeditating ? '🧘 盘膝吐纳，引天地灵气入体...' : '收功起身', 1600);
+      });
+
+      btnInteract.addEventListener('click', () => {
+        if (state.nearTarget) state.nearTarget.onInteract();
+      });
+
+      // ==========================================
+      // 8. Main Animation & Update Loop
+      // ==========================================
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsAccum = 0;
+      let frameMsSmooth = 16.6;
+
+      function get8DirectionIndex(dx, dz) {
+        // Screen coords: +X East, +Z South, -Z North
+        const angle = Math.atan2(dx, dz); // 0 = South, PI/2 = East, PI = North, -PI/2 = West
+        const norm = (angle + Math.PI * 2) % (Math.PI * 2);
+        return Math.round(norm / (Math.PI / 4)) % 8;
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.08);
+        lastTime = now;
+
+        // FPS Telemetry
+        fpsFrames++;
+        fpsAccum += dt;
+        frameMsSmooth = frameMsSmooth * 0.9 + (dt * 1000) * 0.1;
+        if (fpsAccum >= 0.5) {
+          DIAG.fps = Math.round(fpsFrames / fpsAccum);
+          DIAG.avgFrameMs = Number(frameMsSmooth.toFixed(1));
+          fpsPill.textContent = `FPS: ${DIAG.fps} | 朝向: ${DIR_NAMES[state.dirIndex]}`;
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+
+        if (!renderer) return;
+
+        // Read movement input
+        let ix = joyInput.x;
+        let iz = joyInput.y;
+        if (keys['w'] || keys['arrowup']) iz -= 1;
+        if (keys['s'] || keys['arrowdown']) iz += 1;
+        if (keys['a'] || keys['arrowleft']) ix -= 1;
+        if (keys['d'] || keys['arrowright']) ix += 1;
+
+        const mag = Math.hypot(ix, iz);
+        state.isMoving = mag > 0.12;
+
+        if (state.isMoving) {
+          state.isMeditating = false;
+          ix /= Math.max(1, mag);
+          iz /= Math.max(1, mag);
+
+          const speed = state.dashTimer > 0 ? 14.5 : 5.8;
+          state.x += ix * speed * dt;
+          state.z += iz * speed * dt;
+
+          // World boundary clamp
+          const bound = 22;
+          state.x = Math.max(-bound, Math.min(bound, state.x));
+          state.z = Math.max(-bound, Math.min(bound, state.z));
+
+          const newDir = get8DirectionIndex(ix, iz);
+          if (newDir !== state.dirIndex) {
+            state.dirIndex = newDir;
+            updatePlayerSpriteFrame(state.dirIndex);
+          }
+          state.walkPhase += dt * (state.dashTimer > 0 ? 18 : 11);
+        } else {
+          state.walkPhase += dt * 2.2;
+        }
+
+        // Cooldowns & Regen
+        if (state.dashTimer > 0) state.dashTimer -= dt;
+        if (state.dashCooldown > 0) state.dashCooldown -= dt;
+
+        if (state.isMeditating) {
+          state.qi = Math.min(state.maxQi, state.qi + 22 * dt);
+          state.hp = Math.min(state.maxHp, state.hp + 10 * dt);
+          state.xp = Math.min(99.9, state.xp + 2.8 * dt);
+          updateHUD();
+        } else if (state.qi < state.maxQi) {
+          state.qi = Math.min(state.maxQi, state.qi + 3.5 * dt);
+          updateHUD();
+        }
+
+        // Update Player Billboard & Bobbing
+        const bob = state.isMoving ? Math.abs(Math.sin(state.walkPhase)) * 0.18 : Math.sin(state.walkPhase) * 0.05;
+        const meditateLift = state.isMeditating ? 0.35 + Math.sin(now * 0.004) * 0.12 : 0;
+        const groundLift = Math.hypot(state.x, state.z) < 3.4 ? 0.78 : (Math.hypot(state.x, state.z) < 6.0 ? 0.35 : 0);
+
+        playerSprite.position.set(state.x, 1.55 + groundLift + bob + meditateLift, state.z);
+        playerSprite.lookAt(camera.position.x, playerSprite.position.y, camera.position.z);
+
+        playerShadow.position.set(state.x, 0.06 + groundLift, state.z);
+        const shadowScale = Math.max(0.55, 1 - (bob + meditateLift) * 0.5);
+        playerShadow.scale.set(shadowScale, shadowScale, 1);
+
+        // Sword Qi Slash VFX
+        if (state.attackTimer > 0) {
+          state.attackTimer -= dt;
+          const p = 1 - state.attackTimer / 0.32;
+          slashArc.position.set(state.x, 1.2 + groundLift, state.z);
+          const dirAngle = state.dirIndex * (Math.PI / 4);
+          slashArc.rotation.z = dirAngle - Math.PI / 2 + p * 0.6;
+          const s = 0.8 + p * 0.9;
+          slashArc.scale.set(s, s, 1);
+          slashArc.material.opacity = Math.sin(p * Math.PI) * 0.9;
+        } else {
+          slashArc.material.opacity = 0;
+        }
+
+        // Meditation Ring VFX
+        if (state.isMeditating) {
+          auraRing.position.set(state.x, 0.14 + groundLift, state.z);
+          auraRing.rotation.z += dt * 1.4;
+          const pulse = 1 + Math.sin(now * 0.005) * 0.1;
+          auraRing.scale.set(pulse, pulse, 1);
+          auraRing.material.opacity = 0.72;
+        } else {
+          auraRing.material.opacity = 0;
+        }
+
+        // Smooth HD-2D Follow Camera
+        const targetCamX = state.x;
+        const targetCamY = 9.2 + groundLift * 0.6;
+        const targetCamZ = state.z + 12.8;
+        camera.position.x += (targetCamX - camera.position.x) * 0.09;
+        camera.position.y += (targetCamY - camera.position.y) * 0.09;
+        camera.position.z += (targetCamZ - camera.position.z) * 0.09;
+        camera.lookAt(state.x, 1.2 + groundLift, state.z - 0.6);
+
+        // Altar Sword Float Animation
+        if (altarSword) {
+          altarSword.rotation.y += dt * 1.1;
+          altarSword.position.y = 2.4 + Math.sin(now * 0.0025) * 0.25;
+        }
+
+        // Cross-Plane Foliage Wind Sway
+        const tSec = now * 0.0016;
+        for (let i = 0; i < foliageMeshes.length; i++) {
+          const fm = foliageMeshes[i];
+          fm.rotation.z = Math.sin(tSec + fm.userData.phase) * fm.userData.sway;
+        }
+
+        // Drift Spirit Qi Particles
+        for (let i = 0; i < 140; i++) {
+          qiPositions[i * 3 + 1] += dt * 0.45;
+          if (qiPositions[i * 3 + 1] > 10) qiPositions[i * 3 + 1] = 0.4;
+        }
+        qiParticles.geometry.attributes.position.needsUpdate = true;
+
+        // Check nearby interactables
+        let found = null;
+        for (let i = 0; i < interactables.length; i++) {
+          const item = interactables[i];
+          if (Math.hypot(state.x - item.x, state.z - item.z) <= item.radius) {
+            found = item;
+            break;
+          }
+        }
+        state.nearTarget = found;
+        if (found) {
+          btnInteract.style.display = 'flex';
+          btnInteract.innerHTML = `${found.actionLabel}<span class="sub">${found.name}</span>`;
+        } else {
+          btnInteract.style.display = 'none';
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        if (!renderer || !camera) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ==========================================
+      // 9. One-Click Diagnostic Modal (🩺 一键诊断)
+      // ==========================================
+      const diagModal = document.getElementById('diag-modal');
+      const diagContent = document.getElementById('diag-content');
+
+      function buildDiagnosticReport() {
+        const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
+        const orient = window.innerWidth >= window.innerHeight ? '横屏 (Landscape)' : '竖屏 (Portrait)';
+        const lines = [
+          `=== 🩺 沧溟问剑 · 一键诊断报告 ===`,
+          `版本: ${DIAG.version}`,
+          `时间: ${new Date().toLocaleString()}`,
+          `网址: ${location.href}`,
+          ``,
+          `[1. 设备与视口]`,
+          `屏幕分辨率(CSS): ${window.innerWidth} × ${window.innerHeight} (${orient})`,
+          `像素比(DPR): ${window.devicePixelRatio || 1}`,
+          `UA: ${navigator.userAgent}`,
+          ``,
+          `[2. 渲染与性能]`,
+          `渲染模式: ${DIAG.rendererMode}`,
+          `GPU: ${DIAG.webglRenderer}`,
+          `厂商: ${DIAG.webglVendor}`,
+          `最大纹理尺寸: ${DIAG.maxTextureSize}px`,
+          `实时帧率: ${DIAG.fps} FPS (平均帧耗时 ${DIAG.avgFrameMs} ms)`,
+          `Draw Calls: ${info.calls} | Triangles: ${info.triangles}`,
+          ``,
+          `[3. 美术资产与玩法状态]`,
+          `主角图集: ${DIAG.spriteConfig} [${DIAG.spriteReady ? '✅ 已就绪' : '❌ 未加载'}]`,
+          `交叉面片植被卡(Cross-Plane): ${DIAG.foliageCards} 组`,
+          `角色坐标: (${state.x.toFixed(1)}, ${state.z.toFixed(1)}) | 朝向: ${DIR_NAMES[state.dirIndex]}`,
+          `当前境界: ${REALMS[state.realmIdx]} (修为 ${Math.round(state.xp)}%)`,
+          ``,
+          `[4. 运行异常日志 (${DIAG.errors.length} 条)]`,
+          DIAG.errors.length ? DIAG.errors.join('\n') : '✅ 零报错，运行正常'
+        ];
+        return lines.join('\n');
+      }
+
+      document.getElementById('open-diag').addEventListener('click', () => {
+        diagContent.textContent = buildDiagnosticReport();
+        diagModal.classList.add('open');
+      });
+
+      document.getElementById('close-diag').addEventListener('click', () => {
+        diagModal.classList.remove('open');
+      });
+
+      document.getElementById('refresh-diag').addEventListener('click', () => {
+        diagContent.textContent = buildDiagnosticReport();
+      });
+
+      document.getElementById('copy-diag').addEventListener('click', async () => {
+        const text = buildDiagnosticReport();
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('✅ 诊断报告已复制，可直接发给 AI！', 2200);
+        } catch (err) {
+          // Fallback selection
+          const range = document.createRange();
+          range.selectNodeContents(diagContent);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('copy');
+          showToast('✅ 已选中并复制诊断报告', 2200);
+        }
+      });
+
+      // Boot
+      updateHUD();
+      initThreeScene();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
