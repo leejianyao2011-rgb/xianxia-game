@@ -80,6 +80,26 @@ const Journal=(()=>{
     }
     if(found)return {label:found.shop?'交易':'交谈',p:found.p,run:()=>talk(found)};
   }
+  // 路线点随船移动。避开中央台地外墙，从背面进门后再引导下行。
+  function cabinRoute(){
+    const B=TOWN.body,[a,h,b]=M4.pt(M4.invRigid(B),pl.p);
+    const point=(name,x,z,y=.4)=>[name,M4.pt(B,[x,y,z])];
+    if(!pl.onTown)return point('登上行城',18,0);
+    if(h< -8.8){
+      if(b>4&&a<-1.6)return point('走出梯口',-1,8.4,-9.3);
+      if(b> -4&&a<1)return point('沿核心左侧',-1,-5.4,-9.3);
+      return ['动力舱控制台',M4.pt(B,CABIN.use)];
+    }
+    if(h<-.1||(b>-7.1&&a<-2&&a>-5&&h<2))return point('下楼',-3.5,7.8,-9.3);
+    if(h<2&&b>-12.9&&b<-6&&Math.abs(a)<5.5){
+      if(a>-2.6||a<-4.4)return point('蓝灯梯口',-3.5,-8);
+      return point('下楼',-3.5,7.8,-9.3);
+    }
+    if(Math.abs(a)>1.2&&b>-14.5)return point('绕到台地背面',(a<0?-1:1)*14,-15.5);
+    if(b>-12.9)return point('绕开台地',14,b>0?13:-15.5);
+    if(Math.abs(a)>.95)return point('舱门',0,-15);
+    return point('进入拱门',0,-9);
+  }
   function hud(){
     if(S.frame%6!==0)return;
     if(open&&speaker&&len(sub(speaker.p,pl.p))>4)close();
@@ -89,8 +109,16 @@ const Journal=(()=>{
       p=Shrine.target();
       title=[title,Shrine.s.ring?'滑翔穿环':'风柱','渡台','导光盘','风之钥石','动力舱','风之钥石已嵌入'][stage()];
     }
-    if(goal===2){p=[0,12,139];title+=' '+Math.ceil(TOWN.docked?TOWN.dockLeft:TOWN.dockIn)+'秒'+(TOWN.docked?'离港':'靠岸')}
+    if(goal===1&&stage()===5)[title,p]=cabinRoute();
+    if(goal===2){
+      const end=pl.p[2]>134&&Math.abs(pl.p[0])<12;
+      p=end?[0,52.4,229]:[0,12,139];
+      title='码头 '+Math.ceil(TOWN.docked?TOWN.dockLeft:TOWN.dockIn)+'秒'+(TOWN.docked?'离港':'靠岸');
+    }
     if(goal===3)p=M4.pt(TOWN.body,[18,.4,0]);
+    if(pl.onTown&&stage()===6&&goal===4&&pl.p[1]<TOWN.body[13]-8){
+      title='沿金箭回楼梯';p=M4.pt(TOWN.body,[-3.5,-9.3,8.42]);
+    }
     let words='手记';
     if(p&&goal!==4){
       const a=p[0]-pl.p[0],b=p[2]-pl.p[2],h=p[1]-pl.p[1];

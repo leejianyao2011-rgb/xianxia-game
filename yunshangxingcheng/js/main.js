@@ -124,9 +124,19 @@ let wmt=-1;function wpush(p,r){let up=world.col.push(p,r);wmt=world.col.mt;
   const door=City.push(p,r),trial=Shrine.push(p,r);
   if(door>up){up=door;wmt=City.mt}
   if(trial>up){up=trial;wmt=0}
-  const i=Math.floor(p[0]/SEC),j=Math.floor(p[2]/SEC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const q=SECT.get(sk(i+a,j+b));if(q){const u=q.col.push(p,r);if(u>up){up=u;wmt=q.col.mt}}}return up}
-function dynShadows(showHero){
-  const tb=TOWN.body,tc=[tb[12],tb[13]-14,tb[14]];const vt=lightM(tc,94,320,1024);U.uM2=M4.mul(BIAS,vt);U.uTownSh=1;beginSh(2);skin('skD',TOWN.bones,mesh.town,{uVP:vt});drawTrees('trD',planes(vt),{uVP:vt,...lightAxes()},2,1e9,true);
+  // 分区废墟可能越界，按最大外延预留 16 米，减少镜头反复查询。
+  const edge=16+r, east=Math.floor((p[0]+edge)/SEC),south=Math.floor((p[2]+edge)/SEC);
+  for(let i=Math.floor((p[0]-edge)/SEC);i<=east;i++)for(let j=Math.floor((p[2]-edge)/SEC);j<=south;j++){const q=SECT.get(sk(i,j));if(q){const u=q.col.push(p,r);if(u>up){up=u;wmt=q.col.mt}}}return up}
+function dynShadows(showHero,view){
+  const tb=TOWN.body,tc=[tb[12],tb[13]-14,tb[14]];
+  // 仅当行城及投影可见时更新独立阴影图。沿背光方向保留黄昏长影。
+  const reach=85/U.uSun[1];
+  const visible=sphIn(view,...tc,104)||sphIn(view,tc[0]-U.uSun[0]*reach*.5,tc[1]-26,tc[2]-U.uSun[2]*reach*.5,104+reach*.5);
+  U.uTownSh=visible?1:0;
+  if(visible){
+    const vt=lightM(tc,94,320,1024);U.uM2=M4.mul(BIAS,vt);beginSh(2);
+    skin('skD',TOWN.bones,mesh.town,{uVP:vt});drawTrees('trD',planes(vt),{uVP:vt,...lightAxes()},2,1e9,true);
+  }
   const f=norm([cam.t[0]-cam.p[0],0,cam.t[2]-cam.p[2]]),R=46;const c=add(S.mode=='play'?pl.p:add(cam.p,mulS(norm(sub(cam.t,cam.p)),30)),mulS(f,R*.62));const v0=lightM(c,R,420,1536);U.uM0=M4.mul(BIAS,v0);beginSh(0);const P=planes(v0);use('stD',{uVP:v0});drawParts(mesh.w,P);drawTrees('trD',P,{uVP:v0,...lightAxes()},1,1e9,false);
   drawSectors('stD',P,{uVP:v0});
   const sh={uVP:v0};City.draw('stD',P,sh);Shrine.draw('stD',P,sh);People.draw('skD',sh);
@@ -150,7 +160,7 @@ const scenePlanes=(vp)=>planes(vp);
 function render(){
   S.dc=S.tc=0;const asp=FB.w/FB.h;const fov=asp<1?Math.min(1.35,cam.fov*1.28):cam.fov;const V=M4.look(cam.p,cam.t),P=M4.persp(fov,asp,.3,6500),VP=M4.mul(P,V);
   U.uCam=cam.p;U.uTime=S.time;U.uVP=VP;const hero=S.mode=='play';
-  dynShadows(hero);
+  const pr=planes(VP);dynShadows(hero,pr);
   gl.clearColor(...U.uFogCol,1);
   const below=cam.p[1]<.05;
   // 倒影：把世界沿水面翻过来画一遍小图
@@ -163,7 +173,7 @@ function render(){
     {const R=VR.slice();R[12]=R[13]=R[14]=0;const Vn=V.slice();Vn[12]=Vn[13]=Vn[14]=0;const iv=M4.mul(mir,invVP(Vn,P));use('sky',{uIVP:iv});gl.depthFunc(gl.LEQUAL);gl.depthMask(false);gl.bindVertexArray(GEO.empty);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)}
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const sv=cam.p;drawClouds('clC',{...o,uCam:c0});gl.disable(gl.BLEND);gl.depthMask(true)}
   // 主画面
-  gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);gl.viewport(0,0,FB.w,FB.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const pr=planes(VP),ax=axes(V);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);gl.viewport(0,0,FB.w,FB.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const ax=axes(V);
   if(hero){skin('sk',HERO.bones,mesh.hero);use('st');drawCape();drawSlots('sk')}
   use('st');drawParts(mesh.w,pr);drawSectors('st',pr);City.draw('st',pr);Shrine.draw('st',pr);People.draw('sk');
   if(sphIn(pr,TOWN.body[12],TOWN.body[13],TOWN.body[14],98))skin('sk',TOWN.bones,mesh.town);
@@ -202,8 +212,13 @@ function hold(id,n,f){const b=$(id);b.addEventListener('pointerdown',e=>{e.preve
 $('bUse').addEventListener('pointerdown',e=>{e.preventDefault();useIt()});$('bFace').onclick=()=>{const L=EXPR;S.fi=((S.fi||0)+1)%L.length;HERO.setExpr(L[S.fi]);$('bFace').textContent='表情 '+['正常','惊讶','开心','疑惑','战斗'][S.fi]};
 hold('bJump','jump',pressJump);hold('bFly','fly');
 function pressJump(){pl.jumpT=.14}
-document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-function blur0(){for(const k in key)key[k]=0;btn.jump=btn.fly=false}addEventListener('blur',blur0);
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(!e.target.closest('#card'))e.preventDefault()},{passive:false});
+function blur0(){
+  for(const k in key)key[k]=0;
+  btn.jump=btn.fly=false;pl.jumpT=0;joy.id=look.id=-1;joy.x=joy.y=0;
+  $('joy').classList.remove('on');$('nub').style.transform='';
+  $('bFly').classList.remove('on');$('bJump').classList.remove('on');
+}addEventListener('blur',blur0);
 
 // ---------- 主角物理 ----------
 let townPrev=null;
@@ -230,10 +245,10 @@ function stepPlayer(dt){
   const mR=Math.max(Math.abs(pl.p[0]),Math.abs(pl.p[2]));if(mR>470){v[0]-=Math.sign(pl.p[0])*Math.max(0,Math.abs(pl.p[0])-470)*dt*3;v[2]-=Math.sign(pl.p[2])*Math.max(0,Math.abs(pl.p[2])-470)*dt*3}if(pl.p[1]>290)v[1]-=(pl.p[1]-290)*dt*2;
   const n=Math.max(1,Math.ceil(len(v)*dt/.22));const was=pl.ground;const vy0=v[1];pl.ground=false;let onT=false;const nearT=TOWN.body&&Math.hypot(pl.p[0]-TOWN.body[12],pl.p[2]-TOWN.body[14])<80&&pl.p[1]>TOWN.body[13]-36;
   for(let s=0;s<n;s++){const old=[...pl.p],ov=[...v];pl.p=add(pl.p,mulS(v,dt/n));let up=-2;for(const h of[.36,.92]){const c=[pl.p[0],pl.p[1]+h,pl.p[2]];const u=wpush(c,.35);if(u>-2){up=Math.max(up,h<.5?u:-1);if(h<.5&&u>.55)pl.mt=wmt;const d=[c[0]-pl.p[0],c[1]-pl.p[1]-h,c[2]-pl.p[2]];pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}
-    if(nearT){const iv=M4.invRigid(TOWN.body);for(const h of[.36,.92]){const w=[pl.p[0],pl.p[1]+h,pl.p[2]],c=M4.pt(iv,w),c0=[...c];const u=TOWN.col.push(c,.35);if(u>-2){if(h<.5&&u>.55){up=Math.max(up,u);onT=true;pl.mt=TOWN.col.mt}const d=M4.dir(TOWN.body,sub(c,c0));pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}}
+    if(nearT){const iv=TOWN.inverse;for(const h of[.36,.92]){const w=[pl.p[0],pl.p[1]+h,pl.p[2]],c=M4.pt(iv,w),c0=[...c];const u=TOWN.col.push(c,.35);if(u>-2){if(h<.5&&u>.55){up=Math.max(up,u);onT=true;pl.mt=TOWN.col.mt}const d=M4.dir(TOWN.body,sub(c,c0));pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}}
     // 矮台阶：被挡住时抬脚试一步
     const mvx=ov[0]*dt/n,mvz=ov[2]*dt/n,ml=Math.hypot(mvx,mvz);if(was&&up<.55&&up>-2&&ml>.004&&((pl.p[0]-old[0])*mvx+(pl.p[2]-old[2])*mvz)/ml<ml*.8){
-      const iv=nearT?M4.invRigid(TOWN.body):null;const free=q=>{for(const h of[.40,.92]){const c=[q[0],q[1]+h,q[2]],c1=[...c];wpush(c,.33);if(len(sub(c,c1))>.012)return false;if(iv){const e=M4.pt(iv,c1),e0=[...e];TOWN.col.push(e,.33);if(len(sub(e,e0))>.012)return false}}return true};
+      const iv=nearT?TOWN.inverse:null;const free=q=>{for(const h of[.40,.92]){const c=[q[0],q[1]+h,q[2]],c1=[...c];wpush(c,.33);if(len(sub(c,c1))>.012)return false;if(iv){const e=M4.pt(iv,c1),e0=[...e];TOWN.col.push(e,.33);if(len(sub(e,e0))>.012)return false}}return true};
       const k=(ml+.05)/ml;const q=[old[0]+mvx*k,old[1]+.46,old[2]+mvz*k];if(free(q)){for(let i=0;i<9;i++){const w=[q[0],q[1]-.05,q[2]];if(!free(w))break;q[1]=w[1]}pl.p=q;v[0]=ov[0];v[2]=ov[2];v[1]=0;up=1;if(nearT&&pl.onTown)onT=true}}
     if(up>.55)pl.ground=true;
     const g=Math.max(H(pl.p[0],pl.p[2]),-.15);if(pl.p[1]<=g+.02||(was&&up<=.55&&vy0<=0&&!pl.flying&&pl.p[1]-g<.28)){pl.p[1]=g;if(v[1]<0)v[1]=0;pl.ground=true;pl.mt=-1}}
@@ -274,7 +289,7 @@ function ambience(dt){const play=S.mode=='play',c=play?pl.p:cam.p,sp=play?Math.h
   if(play){if(fl&&!wasWing)Snd.play('cloth',{v:.22});wasWing=fl;
     if(!pl.ground&&pl.p[1]<1.7&&H(pl.p[0],pl.p[2])<-.2&&sp>10&&(skim-=dt)<=0){skim=.075;splash(pl.p,.28,mulS(pl.v,1.3));if(Math.random()<.34)Snd.play('water',{v:.13,r:1.15})}}
   TOWN.feet.forEach((f,i)=>{const a=footAge[i];if(a!==undefined&&a<0&&f.age>=0){const d=Math.hypot(f[0]-c[0],f[2]-c[2],(f[1]-c[1])*.6),k=1/(1+(d/34)**2);if(k>.03&&S.mode!='title'){const fw=norm(sub(cam.t,cam.p)),pan=clamp(((f[2]-c[2])*fw[0]-(f[0]-c[0])*fw[2])/(d+12),-1,1);Snd.play('stomp',{v:.55*k,pan});if(f[1]-ANK<.2)Snd.play('splash',{v:.40*k,pan,r:.72,dl:.04})}}footAge[i]=f.age})}
-function camBlocked(p){if(p[1]<H(p[0],p[2])+.35)return true;const q=[...p];if(wpush(q,.28)>-2)return true;if(TOWN.body&&Math.hypot(p[0]-TOWN.body[12],p[2]-TOWN.body[14])<80&&p[1]>TOWN.body[13]-36){const c=M4.pt(M4.invRigid(TOWN.body),p);if(TOWN.col.push(c,.28)>-2)return true}return false}
+function camBlocked(p){if(p[1]<H(p[0],p[2])+.35)return true;const q=[...p];if(wpush(q,.28)>-2)return true;if(TOWN.body&&Math.hypot(p[0]-TOWN.body[12],p[2]-TOWN.body[14])<80&&p[1]>TOWN.body[13]-36){const c=M4.pt(TOWN.inverse,p);if(TOWN.col.push(c,.28)>-2)return true}return false}
 let camD=6,focus=null;
 function followCam(dt){const sp=Math.hypot(...pl.v);if(look.id<0&&(joy.id>=0||pl.flying)&&S.time-look.t>1.2&&!pl.flying&&sp>2){const d=lerpAng(cam.yaw,pl.yaw,1)-cam.yaw;if(Math.abs(d)<2.2)cam.yaw+=d*(1-Math.exp(-dt*.7))}
   const f0=[pl.p[0],pl.p[1]+1.12,pl.p[2]];if(!focus||len(sub(f0,focus))>12)focus=f0;const k=1-Math.exp(-dt*(pl.ground?16:13));focus=mix3(focus,f0,pl.onTown?1:k);
@@ -312,6 +327,7 @@ function setQ(q){S.q=q;S.scale=1;perf.max=1;perf.drops=[];perf.hold=2;S.refl=q!=
 function update(dt){S.time+=dt;S.frame++;
   if(S.dusk!=S.duskT){const d=S.duskT-S.dusk;S.dusk=Math.abs(d)<dt/2.8?S.duskT:S.dusk+Math.sign(d)*dt/2.8;const m1=U.uM1;palette();U.uM1=m1;if(S.frame%5==0||S.dusk==S.duskT)staticShadow()}
   townPrev=TOWN.body;animTown(TOWN,S.mode==='title'?0:S.time-(S.departure||0),TOWN.bones);
+  TOWN.inverse=M4.invRigid(TOWN.body);
   City.update(dt);People.update(dt);Shrine.update(dt);
   if(S.mode!=='play'&&pl.onTown&&townPrev)pl.p=M4.pt(TOWN.body,pl.anc||M4.pt(M4.invRigid(townPrev),pl.p));
   for(let i=PUFF.length-1;i>=0;i--)if((PUFF[i].t+=dt)>PUFF[i].L)PUFF.splice(i,1);updateSectors();ambience(dt);petalUpdate(dt,S.mode=='play'?pl.p:cam.p,S.mode=='play'?pl.v:[0,0,0],S.time,0);
@@ -326,6 +342,6 @@ const sndBtn=v=>{Snd.setOn(v);$('bSnd').textContent=v?'声音 开':'声音 关';
 $('go').onclick=()=>{Snd.init();setMode('play');setTimeout(()=>$('tip').classList.add('gone'),14000)};$('bTour').onclick=()=>setMode(S.mode=='tour'?'play':'tour');
 $('bSun').onclick=()=>{S.duskT=S.duskT?0:1;$('bSun').textContent=S.duskT?'黄昏':'晴天'};$('bQ').onclick=()=>setQ({auto:'high',high:'low',low:'auto'}[S.q]);
 $('bHide').onclick=()=>{document.body.classList.add('clean')};$('show').onclick=()=>document.body.classList.remove('clean');
-$('bTown').onclick=()=>{setMode('play');const p=M4.pt(TOWN.body,[28,.7,0]);pl.p=p;pl.v=[0,0,0];pl.onTown=true;pl.anc=null;HERO.action=null;pl.yaw=Math.atan2(TOWN.body[8],TOWN.body[10])-Math.PI/2;cam.yaw=pl.yaw;cam.pitch=.12;focus=null;pl.ground=true};
+$('bTown').onclick=()=>{setMode('play');const p=M4.pt(TOWN.body,[28,.7,0]);pl.p=p;pl.v=[0,0,0];pl.onTown=true;pl.anc=null;pl.flying=pl.glide=false;HERO.action=null;pl.yaw=Math.atan2(TOWN.body[8],TOWN.body[10])-Math.PI/2;cam.yaw=pl.yaw;cam.pitch=.12;focus=null;pl.ground=true};
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('load').classList.remove('off');status('画面被系统收回了，请刷新页面',0)});
 boot().then(()=>{let q='auto';try{q=localStorage.getItem('xc-q')||'auto'}catch(_){}if(ready&&q!='auto')setQ(q)}).catch(e=>{console.error(e);$('load').classList.remove('off');status('出错了：'+String(e.message||e).slice(0,160),0)});

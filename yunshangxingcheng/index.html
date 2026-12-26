@@ -5,12 +5,12 @@
 <title>云上行城</title>
 <meta name="claude:search" content="云上行城：一个手绘动画风格的 3D 世界画风样板。玩家操控戴米白头盔、披橙色披风的小骑士，在石头花园、湖泊、悬崖和浮空岛之间奔跑、滑翔、飞行，还能登上一座四条腿的石头巨兽背上的行走小镇。可切换晴天与黄昏，并显示实时帧数。网页游戏，手机、平板和电脑都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
 <style>
 :root{color-scheme:light;--ink:#143a52;--sky:#bfe6f5;--sun:#ffe9b0;--serif:"ZCOOL XiaoWei","Songti SC","STSong","Noto Serif SC",serif;--sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
  --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fcdea;color:#fff;font:15px/1.5 var(--sans);-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fcdea;color:#fff;font:15px/1.5 var(--sans);-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:pan-y}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -44,7 +44,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bJump{width:76px;height:76px;left:0;bottom:0;font-size:17px}#bFly{width:92px;height:92px;right:0;bottom:46px;font-size:19px;box-shadow:none!important}
 #bUse{width:68px;height:68px;left:8px;bottom:92px;background:#1c93a8c0!important;font-size:16px}
 #toast{left:50%;top:calc(74px + var(--t));transform:translateX(-50%);padding:9px 20px;border-radius:22px;background:#12405cb0;font-size:16px;opacity:0;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
-#bFly svg{position:absolute;inset:0;transform:rotate(-90deg)}#en{transition:stroke-dashoffset .1s linear}
+#bFly svg{width:100%;height:100%;pointer-events:none;position:absolute;inset:0;transform:rotate(-90deg)}#en{transition:stroke-dashoffset .1s linear}
 #joy{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff90;background:#12405c30;opacity:0;pointer-events:none;transition:opacity .15s}#joy.on{opacity:1}
 #nub{position:absolute;inset:32px;border-radius:50%;background:#ffffffc0}
 #tip{left:calc(20px + var(--l));bottom:calc(18px + var(--b));font-size:13px;text-shadow:0 1px 5px #0c3a5acc;max-width:min(46vw,420px);pointer-events:none}
@@ -60,15 +60,15 @@ body:not([data-mode=play]) #act button{pointer-events:none}
 <style>
 #top{flex-wrap:nowrap;align-items:center;max-width:calc(100vw - 24px - var(--l) - var(--r))}
 #top button,#guide{background:#123954d9;color:#fff;box-shadow:inset 0 0 0 1px #fff4;font-size:14px}
-#top #guide{background:#fff2cced;color:#153c4d;font-weight:600;white-space:nowrap}
+#top button{flex:none;white-space:nowrap}#top #guide{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;background:#fff2cced;color:#153c4d;font-weight:600;white-space:nowrap}
 #fps{top:calc(64px + var(--t));pointer-events:none}
 #options{position:fixed;z-index:2;right:calc(12px + var(--r));top:calc(61px + var(--t));padding:10px;border-radius:22px;background:#123954ee;display:grid;gap:5px;grid-template-columns:1fr 1fr}
 #options button{min-height:44px;padding:0 14px}
 #toast{top:calc(90px + var(--t));white-space:normal;text-align:center;width:max-content;max-width:88vw}
-#panel{position:fixed;inset:0;z-index:6;display:grid;place-items:end center;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(18px + var(--b)) calc(12px + var(--l));background:linear-gradient(transparent,#0c293c77)}
-#card{width:min(100%,520px);color:var(--ink);background:#fff7de;border:2px solid #e6bd76;border-radius:22px;padding:16px 20px;box-shadow:0 12px 40px #1036544d}
+#panel{grid-template-rows:minmax(0,1fr);position:fixed;inset:0;z-index:6;display:grid;place-items:end center;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(18px + var(--b)) calc(12px + var(--l));background:linear-gradient(transparent,#0c293c77)}
+#card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;width:min(100%,520px);color:var(--ink);background:#fff7de;border:2px solid #e6bd76;border-radius:22px;padding:16px 20px;box-shadow:0 12px 40px #1036544d}
 #who{margin:0;font:600 19px/1.6 var(--serif)}
-#close{float:right;min-height:44px;padding:0 10px;margin:-7px -8px 0 0}
+#close{position:sticky;top:0;background:#fff7de;border-radius:12px;float:right;min-height:44px;padding:0 10px;margin:-7px -8px 0 0}
 #words{white-space:pre-line;margin:9px 0 14px}
 #choices{display:flex;gap:6px;flex-wrap:wrap}
 #choices button{background:#216170;color:#fff8df;border-radius:15px;min-height:44px;padding:5px 12px;font-size:14px}
