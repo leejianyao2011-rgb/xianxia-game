@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>云上行城</title>
-<meta name="claude:search" content="云上行城：一个手绘动画风格的 3D 世界画风样板。玩家操控戴米白头盔、披橙色披风的小骑士，在石头花园、湖泊、悬崖和浮空岛之间奔跑、滑翔、飞行，还能登上一座四条腿的石头巨兽背上的行走小镇。可切换晴天与黄昏，并显示实时帧数。网页游戏，手机、平板和电脑都能玩。">
+<meta name="claude:search" content="云上行城：手绘动画风格的 3D 探索解谜网页游戏。玩家操控戴米白头盔、披橙色披风的小骑士，在花园、湖泊、浮空岛和星钟城之间奔跑、滑翔、飞行，登上四腿石兽背着的行走小镇，与居民交谈交易，解开湖畔神庙的风之试炼，把钥石带回动力舱。可切换晴天与黄昏，手机、平板和电脑都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
 <style>
 :root{color-scheme:light;--ink:#143a52;--sky:#bfe6f5;--sun:#ffe9b0;--serif:"ZCOOL XiaoWei","Songti SC","STSong","Noto Serif SC",serif;--sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
  --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fcdea;color:#fff;font:15px/1.5 var(--sans);-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fcdea;color:#fff;font:15px/1.5 var(--sans);-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:pan-y}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -31,7 +31,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #go:active{transform:scale(.97)}
 </style>
 <div id="fade"></div>
-<div id="title" class="off"><h1>云上行城</h1><p>画风样板：先看世界、主角和行走小镇，随便跑、随便飞。</p><button id="go">进入世界</button></div>
+<div id="title" class="off"><h1>云上行城</h1><p>顺风滑向湖畔，找回行城遗失的风之钥石。</p><button id="go">进入世界</button></div>
 <style>
 .hud{position:fixed;transition:opacity .6s}
 #top{top:calc(10px + var(--t));right:calc(12px + var(--r));display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100vw - 24px)}
@@ -44,7 +44,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bJump{width:76px;height:76px;left:0;bottom:0;font-size:17px}#bFly{width:92px;height:92px;right:0;bottom:46px;font-size:19px;box-shadow:none!important}
 #bUse{width:68px;height:68px;left:8px;bottom:92px;background:#1c93a8c0!important;font-size:16px}
 #toast{left:50%;top:calc(74px + var(--t));transform:translateX(-50%);padding:9px 20px;border-radius:22px;background:#12405cb0;font-size:16px;opacity:0;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
-#bFly svg{position:absolute;inset:0;transform:rotate(-90deg)}#en{transition:stroke-dashoffset .1s linear}
+#bFly svg{width:100%;height:100%;pointer-events:none;position:absolute;inset:0;transform:rotate(-90deg)}#en{transition:stroke-dashoffset .1s linear}
 #joy{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff90;background:#12405c30;opacity:0;pointer-events:none;transition:opacity .15s}#joy.on{opacity:1}
 #nub{position:absolute;inset:32px;border-radius:50%;background:#ffffffc0}
 #tip{left:calc(20px + var(--l));bottom:calc(18px + var(--b));font-size:13px;text-shadow:0 1px 5px #0c3a5acc;max-width:min(46vw,420px);pointer-events:none}
@@ -57,13 +57,36 @@ body:not([data-mode=play]) #act button{pointer-events:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <div id="fps" class="hud"></div>
-<div id="top" class="hud"><button id="bSun">晴天</button><button id="bTown">去小镇</button><button id="bTour">巡游</button><button id="bQ">画质 自动</button><button id="bSnd">声音 开</button><button id="bFace">表情 正常</button><button id="bHide">隐藏界面</button></div>
+<style>
+#top{flex-wrap:nowrap;align-items:center;max-width:calc(100vw - 24px - var(--l) - var(--r))}
+#top button,#guide{background:#123954d9;color:#fff;box-shadow:inset 0 0 0 1px #fff4;font-size:14px}
+#top button{flex:none;white-space:nowrap}#top #guide{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;background:#fff2cced;color:#153c4d;font-weight:600;white-space:nowrap}
+#fps{top:calc(64px + var(--t));pointer-events:none}
+#options{position:fixed;z-index:2;right:calc(12px + var(--r));top:calc(61px + var(--t));padding:10px;border-radius:22px;background:#123954ee;display:grid;gap:5px;grid-template-columns:1fr 1fr}
+#options button{min-height:44px;padding:0 14px}
+#toast{top:calc(90px + var(--t));white-space:normal;text-align:center;width:max-content;max-width:88vw}
+#panel{grid-template-rows:minmax(0,1fr);position:fixed;inset:0;z-index:6;display:grid;place-items:end center;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(18px + var(--b)) calc(12px + var(--l));background:linear-gradient(transparent,#0c293c77)}
+#card{max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;width:min(100%,520px);color:var(--ink);background:#fff7de;border:2px solid #e6bd76;border-radius:22px;padding:16px 20px;box-shadow:0 12px 40px #1036544d}
+#who{margin:0;font:600 19px/1.6 var(--serif)}
+#close{position:sticky;top:0;background:#fff7de;border-radius:12px;float:right;min-height:44px;padding:0 10px;margin:-7px -8px 0 0}
+#words{white-space:pre-line;margin:9px 0 14px}
+#choices{display:flex;gap:6px;flex-wrap:wrap}
+#choices button{background:#216170;color:#fff8df;border-radius:15px;min-height:44px;padding:5px 12px;font-size:14px}
+#choices button:disabled{opacity:.5}
+body:not([data-mode=play]) #guide{display:none}
+body[data-mode=title] #options{display:none}
+@media(max-width:480px){#top{gap:5px}#top button{padding:0 9px;font-size:13px}#fps{font-size:11px}}
+@media(max-height:455px){#card{width:min(100%,650px);font-size:14px;padding:10px 15px}#words{margin:5px 0}#toast{top:calc(64px + var(--t));font-size:13px}#tip{max-width:45vw}#fps{top:calc(16px + var(--t))}}
+</style>
+<div id="top" class="hud"><button id="guide" aria-label="打开旅途手记">旅途手记</button><button id="bTown">去小镇</button><button id="settings">设置</button></div>
+<div id="options" class="hud off"><button id="bSun">晴天</button><button id="bTour">巡游</button><button id="bQ">画质 自动</button><button id="bSnd">声音 开</button><button id="bFace">表情 正常</button><button id="bHide">隐藏界面</button></div>
+<div id="panel" class="off" role="dialog" aria-modal="true" aria-labelledby="who"><div id="card"><button id="close">关闭</button><h2 id="who"></h2><p id="words"></p><div id="choices"></div></div></div>
 <button id="show" aria-label="显示界面">＋</button>
-<div id="tip" class="hud">左边拖动走路，右边拖动看四周。按住“飞”朝镜头方向飞；空中按住“跳”张翼滑翔。</div>
+<div id="tip" class="hud">左边走路，右边转向。空中按住跳可滑翔。点上方箭头选目的地，或自由漫游。</div>
 <div id="toast" class="hud"></div>
 <div id="joy"><div id="nub"></div></div>
 <div id="act" class="hud"><button id="bUse" class="off">触碰</button><button id="bJump">跳</button><button id="bFly"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="42" fill="none" stroke="#ffffff50" stroke-width="5"/><circle id="en" cx="46" cy="46" r="33" fill="none" stroke="#7ff0e4" stroke-width="5" stroke-linecap="round" stroke-dasharray="207"/></svg>飞</button></div>
 <div id="load"><div><b>云上行城</b><i><span id="lb"></span></i><span id="lt">准备中</span></div></div>
-<script src="js/core.js"></script><script src="js/shaders.js"></script><script src="js/world.js"></script><script src="js/town.js"></script><script src="js/hero.js"></script><script src="js/audio.js"></script><script src="js/petals.js"></script><script src="js/main.js"></script>
+<script src="js/core.js"></script><script src="js/shaders.js"></script><script src="js/world.js"></script><script src="js/town.js"></script><script src="js/hero.js"></script><script src="js/audio.js"></script><script src="js/petals.js"></script><script src="js/city.js"></script><script src="js/people.js"></script><script src="js/puzzle.js"></script><script src="js/journal.js"></script><script src="js/main.js"></script>
 </body>
 </html>

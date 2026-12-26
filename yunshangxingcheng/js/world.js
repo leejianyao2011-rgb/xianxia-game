@@ -83,6 +83,9 @@ function rawH(x,z){
   const nn=sst(-118,-124,z)*(1-sst(120,140,x));h=mix(h,27+n1*10+sst(-200,-360,z)*16,nn*(1-w));
   // 花园平地
   const g=sst(-116,-108,x)*(1-sst(108,116,x))*sst(-122,-120,z)*(1-sst(72,96,z));h=mix(h,GY,g);
+  // 在北墙内侧挖出城谷，门槛与街面齐平。两翼渐入原有高地。
+  const valley=sst(-111,-115,z)*sst(-261,-238,z)*sst(92,64,Math.abs(x));
+  h=mix(h,12.20,valley);
   h=mix(h,farH(x,z),sst(385,500,Math.max(Math.abs(x),Math.abs(z))));
   for(const P of POOLS){const b=P[0];if(Math.abs(x)>104||z>70||z<-56)break;const d=sdLoop(P,x,z);if(d<4.6)h=mix(-4,h,sst(1.0,2.8,d))}
   return h}
@@ -105,7 +108,7 @@ function bakeControl(){const S=1024,c=document.createElement('canvas');c.width=c
     if(NOGRASS.some(b=>Math.abs(x-b[0])<b[2]&&Math.abs(z-b[1])<b[3]))gr=0;if(Math.abs(x)<106&&z<72&&z>-56)for(const P of POOLS)if(sdLoop(P,x,z)<4.8){gr=0;break}
     o[k]=gr*255;o[k+1]=p*255;o[k+2]=clamp((fbm(x*.035+40,z*.035,3)-.50)*5)*255;o[k+3]=255}
   CTL=o;return mkTex(S,S,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,o)}
-const NOGRASS=[[0,-86,24,28],[62,-19,17,15],[-62,-19,17,15],[80,-94,11,11],[-80,-94,11,11],[0,-117,140,7],[0,57,7,9],[0,-37,7,7]];
+const NOGRASS=[[0,-168,30,54],[0,-223,22,17],[0,-168,56,5],[0,185,7,46],[0,-86,24,28],[62,-19,17,15],[-62,-19,17,15],[80,-94,11,11],[-80,-94,11,11],[0,-117,140,7],[0,57,7,9],[0,-37,7,7]];
 const ctlAt=(x,z,c)=>CTL[(clamp(z+512,0,1023)|0)*4096+(clamp(x+512,0,1023)|0)*4+c]/255;
 
 // ---------- 建筑 ----------
@@ -152,6 +155,12 @@ function arcade(m,x,z,s,trees,R){const y=GY-.3,w=30,d=24,h=8.2;m.push(M4.t(x,y,z
   m.set(ST,0);m.box(0,0,d/2+1.5,7,h+1.1,3.2);stairs(m,0,.2,d/2+15,6,h+1.1,d/2+3);m.ao=null;m.pop();
   for(let i=0;i<9;i++){const a=(R()-.5)*(w-7),b=(R()-.5)*(d-7);if(Math.abs(a)<5&&b>0)continue;trees.push({k:i<2?0:2,x:x+a,y:y+h+1.0,z:z+b,s:i<2?.62:.8+R()*.5})}}
 
+// 给港口的阶梯、城内街巷及门外休憩花园留出净空。
+function reserved(x,z){
+  return Math.abs(x)<7&&z>139&&z<230 ||
+    Math.abs(x)<67&&z<-113&&z>-242 ||
+    Math.abs(Math.abs(x)-38)<12&&Math.abs(z+73)<12;
+}
 function buildWorld(){
   const m=new Mesh(),R=rng(77),trees=[];m.R=R;
   // 池边石岸
@@ -188,9 +197,8 @@ function buildWorld(){
   m.set(ST,0);for(const s of[-1,1]){m.box(s*18,-3,-117,9.5,45,14,.5);m.set(ST3,0);m.box(s*18,41,-117,11.5,2.2,16,.4);m.box(s*18,43.2,-117,7,3.4,10,.4);m.push(M4.t(s*18,46.6,-117));m.lathe([[3.6,0],[3.8,1],[2.6,3.2],[.6,4.2],[.5,5.2],[0,7.5]],16);m.pop();
     m.set(ST2,0);for(let k=0;k<5;k++)m.box(s*18,9+k*6,-109.8,5.4,4.2,.8,.2);m.set(ST,0)}
   m.push(M4.t(0,12,-117));m.arch(28,28,9,9.5,15,18);m.pop();m.set(ST3,0);m.box(0,40,-117,30,2.4,12,.4);m.push(M4.t(0,12,-112.2));m.arch(24,26.6,1.2,10.6,15,20);m.pop();
-  m.set([.55,.70,.70],8);for(const s of[-1,1]){m.box(s*4.75,12,-118,9.3,25.5,1.2);for(let k=0;k<4;k++){m.set([.66,.78,.74],8);m.box(s*4.9,13+k*5.4,-117.3,6.6,4.4,.5,.15);m.set([.55,.70,.70],8)}}
-  m.push(M4.t(0,26,-116.6),M4.rx(Math.PI/2));m.set([.93,.82,.52],8);ringSolid(m,4.6,.34);ringSolid(m,2.6,.24);m.pop();m.set([.62,.95,1.0],3);m.ball(0,26,-116.5,.9);
-  m.set([.93,.82,.52],8);for(let i=0;i<6;i++){m.push(M4.t(0,26,-116.6),M4.rz(TAU*i/6));m.box(0,2.6,0,.35,2.0,.4);m.pop()}
+  // 门扇和金色星盘由 City 与碰撞体同步驱动。
+  City.build(m,trees);
   // 门前高台与台阶
   m.ao=groundAO(GY,8);m.set(ST,0);m.box(0,-1,-104,40,13,18,.4);m.set(ST3,0);m.box(0,11.6,-104,41.4,.75,19.4,.2);stairs(m,0,GY+.1,-68,13,12.35,-94.4);
   for(const s of[-1,1]){balustrade(m,[[s*8.2,-94.8],[s*20,-94.8]],12.35);balustrade(m,[[s*20,-94.8],[s*20,-111]],12.35);post(m,s*20,12.35,-94.8,1.2);
@@ -211,12 +219,12 @@ function buildWorld(){
   lake(118,206,()=>{m.set(WARM,0);m.push(M4.ry(.7),M4.rz(Math.PI/2),M4.t(1.2,-6,0));m.lathe([[1.4,0],[1.3,12],[0,12.2]],14);m.pop()});
   // ---------- 悬崖岩石：沿陡坡自动铺 ----------
   const rk=()=>mix3([.68,.66,.56],[.80,.74,.62],R());let nr=0;
-  for(let z=-440;z<440;z+=6.5)for(let x=-440;x<440;x+=6.5){const X=x+(R()-.5)*5,Z=z+(R()-.5)*5;if(Math.abs(X)<141&&Z<-104&&Z>-138)continue;if(Math.hypot(X,Z-118)<40&&Z<142)continue;if(Math.abs(X)<104&&Z>-104&&Z<66)continue;
+  for(let z=-440;z<440;z+=6.5)for(let x=-440;x<440;x+=6.5){const X=x+(R()-.5)*5,Z=z+(R()-.5)*5;if(reserved(X,Z))continue;if(Math.abs(X)<141&&Z<-104&&Z>-138)continue;if(Math.hypot(X,Z-118)<40&&Z<142)continue;if(Math.abs(X)<104&&Z>-104&&Z<66)continue;
     const s=slope(X,Z,4);if(s<1.05)continue;let lo=1e9,hi=-1e9;for(let a=0;a<8;a++){const h=H(X+Math.cos(a*.785)*7,Z+Math.sin(a*.785)*7);lo=Math.min(lo,h);hi=Math.max(hi,h)}const h=hi-lo;if(h<7)continue;
     const w=5.9+R()*4.8+h*.08;m.set(rk(),1);m.ao=p=>mix(.62,1,sst(lo-1,lo+h*.55,p[1]));m.rock(X,(lo+hi)/2-1.5+(R()-.5)*2,Z,w,h*(.50+R()*.16)+1.5,w*(.8+R()*.4),R,15);nr++}
   m.ao=null;
   // 散落的石头
-  for(let i=0;i<70;i++){const a=R()*TAU,r=60+R()*370,x=Math.cos(a)*r,z=Math.sin(a)*r;const h=H(x,z);if(Math.abs(x)<112&&z<96&&z>-126)continue;if(h<-2||ctlAt(x,z,1)>.2||Math.hypot(x,z-118)<30)continue;const s=R()<.16?2.6+R()*3.6:.5+R()*1.5;m.set(rk(),1);m.rock(x,h+s*.15,z,s*1.2,s*.8,s,R,12,.1);nr++}
+  for(let i=0;i<70;i++){const a=R()*TAU,r=60+R()*370,x=Math.cos(a)*r,z=Math.sin(a)*r;const h=H(x,z);if(reserved(x,z))continue;if(Math.abs(x)<112&&z<96&&z>-126)continue;if(h<-2||ctlAt(x,z,1)>.2||Math.hypot(x,z-118)<30)continue;const s=R()<.16?2.6+R()*3.6:.5+R()*1.5;m.set(rk(),1);m.rock(x,h+s*.15,z,s*1.2,s*.8,s,R,12,.1);nr++}
   for(const[x,z,s]of[[92,50,2.4],[-92,-6,1.8],[98,-62,3.2],[-100,20,2.4],[52,80,1.6],[-55,82,1.4]]){m.set(rk(),1);m.rock(x,GY+s*.3,z,s*1.2,s,s,R,14,.1)}
   // ---------- 浮空岛 ----------
   const falls=new Mesh();falls.solid=false;
@@ -239,17 +247,18 @@ function buildWorld(){
   fall(126,-62,Math.PI/2,13,42,1.5);
   // 风石与神庙入口
   windstone(m,14,GY,-57,'花园风石');{const[a,b]=findFlat(-108,176,40,2.2,9);shrine(m,a,b,Math.atan2(-60-a,290-b),'湖畔神庙')}{const[a,b]=findFlat(-190,-80,46,24,52);shrine(m,a,b,Math.atan2(-20-a,60-b),'西崖神庙')}{const[a,b]=findFlat(205,190,46,2.2,14);windstone(m,a,H(a,b),b,'东岸风石')}
+  buildDock(m);
   const ghost=dropGhost(m);
   // ---------- 树 ----------
   const TP=[];const ok=(x,z,d)=>{for(const t of TP)if((t[0]-x)**2+(t[1]-z)**2<d*d)return false;return true};
-  const busy=(x,z)=>(Math.abs(x)<106&&z<72&&z>-128)||Math.hypot(x,z-118)<27||(Math.abs(x)<9&&z<98&&z>60)||ctlAt(x,z,1)>.12||INTER.some(i=>Math.hypot(x-i.p[0],z-i.p[2])<15);
-  const inTown=(x,z)=>{const e=townRing(x,z);return e<34};
+  const busy=(x,z)=>reserved(x,z)||(Math.abs(x)<106&&z<72&&z>-128)||Math.hypot(x,z-118)<27||(Math.abs(x)<9&&z<98&&z>60)||ctlAt(x,z,1)>.12||INTER.some(i=>Math.hypot(x-i.p[0],z-i.p[2])<15);
+  const inTown=(x,z)=>{const e=townRing(x,z);return e<52};
   for(let i=0;i<4200&&TP.length<900;i++){const a=R()*TAU,r=40+Math.sqrt(R())*440,x=Math.cos(a)*r,z=Math.sin(a)*r;const h=H(x,z);if(h<1.5||busy(x,z)||slope(x,z,2)>.62||inTown(x,z))continue;const d=fbm(x*.010+60,z*.010,3);if(d<.44+R()*.12)continue;if(!ok(x,z,3.6))continue;
     const south=z>95||x>170;const con=fbm(x*.008+5,z*.008+90,2)+(south?.16:-.14)>.55;const k=R()<.22?2:con?1:0;TP.push([x,z]);trees.push({k,x,y:h-.15,z,s:k==2?.8+R()*.9:k==1?.8+R()*.75:.75+R()*.65})}
   // 花园里规整的树和修剪灌木
-  for(const s of[-1,1]){for(const[x,z,k,S]of[[34,62,3,1],[34,-48,3,1],[98,-14,6,1],[100,54,6,1.1],[90,78,6,1],[52,74,3,.95],[104,30,3,1.1],[104,-6,3,1],[56,-52,3,.9],[16,-60,3,.85],[16,66,3,.85],[98,-74,0,.9],[60,-78,0,.8],[40,-86,3,1]])trees.push({k,x:s*x,y:H(s*x,z)-.1,z,s:S});for(let i=0;i<34;i++){const x=s*(20+R()*88),z=-105+R()*195;if(ctlAt(x,z,0)<.6||ctlAt(x,z,1)>.05)continue;trees.push({k:2,x,y:H(x,z)-.1,z,s:.5+R()*.55})}}
+  for(const s of[-1,1]){for(const[x,z,k,S]of[[34,62,3,1],[34,-48,3,1],[98,-14,6,1],[100,54,6,1.1],[90,78,6,1],[52,74,3,.95],[104,30,3,1.1],[104,-6,3,1],[56,-52,3,.9],[16,-60,3,.85],[16,66,3,.85],[98,-74,0,.9],[60,-78,0,.8],[40,-86,3,1]])trees.push({k,x:s*x,y:H(s*x,z)-.1,z,s:S});for(let i=0;i<34;i++){const x=s*(20+R()*88),z=-105+R()*195;if(reserved(x,z)||ctlAt(x,z,0)<.6||ctlAt(x,z,1)>.05)continue;trees.push({k:2,x,y:H(x,z)-.1,z,s:.5+R()*.55})}}
   // 墙头与墙后
-  for(let i=0;i<26;i++){const x=(R()-.5)*230;if(Math.abs(x)<26)continue;trees.push({k:R()<.35?0:2,x,y:H(x,-128)-.2,z:-126-R()*12,s:.8+R()*.4})}
+  for(let i=0;i<26;i++){const x=(R()-.5)*230;if(Math.abs(x)<26)continue;const z=-126-R()*9;trees.push({k:R()<.35?0:2,x,y:H(x,z)-.2,z,s:.8+R()*.4})}
   // 开花的树：成片长在缓坡和路边
   for(const t of trees)if(t.k==0&&!t.far&&t.s>.62&&t.y<30&&fbm(t.x*.011+210,t.z*.011+30,3)>.565)t.k=6;
   for(const[x,z,s]of[[-13,150,1.05],[20,152,.95],[17,168,1.1],[-46,166,1.1],[46,204,1.0],[30,178,.9]]){const h=H(x,z);if(h>1.2)trees.push({k:6,x,y:h-.15,z,s})}
@@ -300,14 +309,18 @@ const INTER=[]; // {id,name,p,r,on,beam,town}
 function windstone(m,x,y,z,name){m.push(M4.t(x,y,z));m.ao=()=>.98;m.set(ST2,11);m.lathe([[2.3,-1],[2.3,.25],[1.7,.35],[1.7,.6],[1.0,.75]],10,{flat:1});m.set(ST,11);m.lathe([[.95,.7],[.62,1.1],[.55,1.9],[.85,2.2],[.85,2.45],[0,2.45]],8,{flat:1});m.set(ST3,0);m.push(M4.t(0,3.55,0),M4.rx(Math.PI/2));ringSolid(m,.92,.13);m.pop();m.set([.45,.86,.95],3);m.ball(0,3.55,0,.36,.52,.36,8,6);m.ao=null;m.pop();INTER.push({id:INTER.length,name,p:[x,y+.2,z],r:3.6,on:false,beam:[x,y+3.5,z]})}
 function shrine(m,x,z,yaw,name){const y=Math.min(H(x,z),H(x+5,z),H(x-5,z),H(x,z+5),H(x,z-5));m.push(M4.t(x,y,z),M4.ry(yaw));m.ao=()=>.98;const g=m.ao;
   m.set(ST2,11);m.box(0,-3,0,17,4.0,15,.35);m.set(ST,11);m.box(0,1.0,-.6,14,.7,12,.2);stairs(m,0,-.4,10.4,5.4,1.7,5.2,false);
-  m.ao=p=>mix(.66,.98,sst(y,y+7,p[1]));m.set(ST2,11);m.rock(0,3.6,-3.2,5.6,5.6,3.4,m.R,24);m.set(ST,11);for(const s of[-1,1]){m.box(s*4.4,1.7,1.0,2.2,7.6,2.6,.35);m.set(ST3,11);m.box(s*4.4,9.3,1.0,3.0,.9,3.4,.2);m.set(ST,11);m.box(s*4.0,1.7,4.4,1.3,3.0,1.3,.2);m.set([.45,.86,.95],3);m.ball(s*4.0,5.2,4.4,.42,.55,.42,8,6);m.set(ST,11)}
+  m.ao=p=>mix(.66,.98,sst(y,y+7,p[1]));m.set(ST2,11);if(name==='湖畔神庙'){
+    m.box(0,1.7,-5.5,10,6.4,1);
+    for(const s of [-1,1])m.box(4*s,1.7,-2.5,1.6,6.4,5);
+    m.box(0,8.1,-2,10,1.5,7);
+  }else m.rock(0,3.6,-3.2,5.6,5.6,3.4,m.R,24);m.set(ST,11);for(const s of[-1,1]){m.box(s*4.4,1.7,1.0,2.2,7.6,2.6,.35);m.set(ST3,11);m.box(s*4.4,9.3,1.0,3.0,.9,3.4,.2);m.set(ST,11);m.box(s*4.0,1.7,4.4,1.3,3.0,1.3,.2);m.set([.45,.86,.95],3);m.ball(s*4.0,5.2,4.4,.42,.55,.42,8,6);m.set(ST,11)}
   m.set(ST3,11);m.box(0,8.1,1.0,8.6,1.9,3.0,.3);m.set(ST2,11);m.box(0,10.0,.6,11.4,1.0,4.4,.3);m.box(0,11.0,.2,7.0,.9,3.2,.25);
-  m.set([.36,.46,.48],8);m.box(0,1.7,.4,6.8,6.5,.8);m.push(M4.t(0,4.9,.95),M4.rx(Math.PI/2));m.set([.93,.82,.52],8);ringSolid(m,1.7,.16);ringSolid(m,.95,.11);m.set([.45,.9,1],3);m.ball(0,0,0,.42);m.pop();
-  m.pop();m.ao=null;const M=M4.mul(M4.t(x,y,z),M4.ry(yaw)),p=M4.pt(M,[0,1.7,3.2]),b=M4.pt(M,[0,11,.4]);INTER.push({id:INTER.length,name,p,r:3.4,on:false,beam:b})}
+  if(name!=='湖畔神庙'){m.set([.36,.46,.48],8);m.box(0,1.7,.4,6.8,6.5,.8);m.push(M4.t(0,4.9,.95),M4.rx(Math.PI/2));m.set([.93,.82,.52],8);ringSolid(m,1.7,.16);ringSolid(m,.95,.11);m.set([.45,.9,1],3);m.ball(0,0,0,.42);m.pop();}
+  m.pop();m.ao=null;const M=M4.mul(M4.t(x,y,z),M4.ry(yaw)),p=M4.pt(M,[0,1.7,3.2]),b=M4.pt(M,[0,11,.4]);INTER.push({id:INTER.length,name,p,r:3.4,on:false,beam:b,frame:M})}
 function findFlat(x,z,rad,lo,hi){let best=[1e9,x,z];for(let r=0;r<=rad;r+=5)for(let a=0;a<12;a++){const X=x+Math.cos(a*.5236)*r,Z=z+Math.sin(a*.5236)*r,h=H(X,Z);if(h<lo||h>hi)continue;const q=slope(X,Z,7)*60+r*.3;if(q<best[0])best=[q,X,Z]}return[best[1],best[2]]}
 
 // ---------- 分区细节：走近才生成，走远就释放 ----------
-const SEC=80,BUSY=(x,z)=>(Math.abs(x)<108&&z<74&&z>-128)||Math.hypot(x,z-118)<30||ctlAt(x,z,1)>.12||INTER.some(i=>!i.town&&Math.hypot(x-i.p[0],z-i.p[2])<13);
+const SEC=80,BUSY=(x,z)=>reserved(x,z)||(Math.abs(x)<108&&z<74&&z>-128)||Math.hypot(x,z-118)<30||ctlAt(x,z,1)>.12||INTER.some(i=>!i.town&&Math.hypot(x-i.p[0],z-i.p[2])<13);
 function buildSector(i,j){
   const m=new Mesh(),R=rng(i*733+j*397+11),trees=[];m.R=R;const x0=i*SEC,z0=j*SEC;const spot=(d=2)=>{for(let k=0;k<8;k++){const x=x0+R()*SEC,z=z0+R()*SEC,h=H(x,z);if(h<.9||BUSY(x,z)||slope(x,z,d)>.55||Math.max(Math.abs(x),Math.abs(z))>440)continue;return[x,h,z]}return null};
   const rc=()=>mix3([.70,.69,.62],[.82,.77,.66],R());

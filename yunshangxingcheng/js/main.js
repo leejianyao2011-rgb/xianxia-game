@@ -3,7 +3,7 @@ const Q=new URLSearchParams(location.search),$=id=>document.getElementById(id);
 const cv=$('c');
 let PR={},TX={},FB={},SH=[],GEO={},W,TOWN,HERO,world,mesh={},ready=false;
 const cam={p:[0,30,170],t:[0,0,0],fov:.96,yaw:Math.PI,pitch:.20,dist:6.2,V:null,P:null,VP:null};
-const S={time:20,dusk:0,duskT:0,scale:1,refl:true,gn:170,fn:112,mode:'title',ui:true,q:'auto',frame:0};
+const S={time:0,dusk:0,duskT:0,scale:1,refl:true,gn:170,fn:112,mode:'title',ui:true,q:'auto',frame:0};
 const pl={p:[0,12.4,112],v:[0,0,0],yaw:Math.PI,ground:false,en:1,fly:0,glide:false,flying:false,jumpT:0,bank:0,onTown:false,air:0};
 const DAY={sun:[-.52,.60,.56],uSunCol:[1.09,1.05,.93],uShCol:[.58,.73,.86],uSkyTop:[.10,.47,.84],uSkyMid:[.30,.70,.94],uSkyHor:[.76,.92,.96],uFogCol:[.62,.83,.95],uFogSun:[.98,.97,.88]};
 const DUS={sun:[-.80,.31,.42],uSunCol:[1.24,.93,.68],uShCol:[.60,.58,.80],uSkyTop:[.30,.42,.80],uSkyMid:[.60,.58,.86],uSkyHor:[.99,.77,.79],uFogCol:[.79,.69,.86],uFogSun:[1.02,.74,.58]};
@@ -36,10 +36,11 @@ async function boot(){
   status('立起雪山',.70);await tick();mesh.far=buildFar().build(1400);
   status('造行走小镇',.80);await tick();TOWN=buildTown();INTER.push({id:INTER.length,name:'动力舱',town:true,lp:CABIN.use,p:[0,0,0],r:3,on:false});mesh.town=TOWN.m.build();S.townTris=TOWN.m.i.length/3;TOWN.m=null;TOWN.bones=new Float32Array(32*16);
   status('缝主角的衣服',.90);await tick();const hm=buildHero();mesh.hero=hm.build();S.heroTris=hm.i.length/3;HERO=new Hero();
+  City.init();People.init();Journal.init();Shrine.init();
   terrainGeo();treeGeo();cloudGeo();miscGeo();
   SH=[mkShadow(1536),mkShadow(2048),mkShadow(1024)];
   bindTex();status('放云',.95);await tick();bakeClouds();
-  palette();animTown(TOWN,S.time,TOWN.bones);staticShadow();resize();
+  palette();animTown(TOWN,S.mode==='title'?0:S.time-(S.departure||0),TOWN.bones);staticShadow();resize();
   status('撒野花',.98);await tick();{const m=S.mode;S.mode='play';for(let i=0;i<9;i++)updateSectors(true);S.mode=m}
   cam.yaw=Math.PI;HERO.on('step',onStep);HERO.animate(.016,{ground:true,speed:0,vy:0,bank:0});
   ready=true;$('load').classList.add('off');$('title').classList.remove('off');
@@ -108,7 +109,7 @@ function lightM(c,r,d,res){const s=U.uSun;let v=M4.look(add(c,mulS(s,d*.5)),c);c
 function lightAxes(){const v=M4.look(U.uSun,[0,0,0]);return{uRight:[v[0],v[4],v[8]],uUp:[v[1],v[5],v[9]]}}
 function beginSh(i){const s=SH[i];gl.bindFramebuffer(gl.FRAMEBUFFER,s.f);gl.viewport(0,0,s.s,s.s);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,3)}
 function staticShadow(){const vp=lightM([0,15,0],410,1500,2048);U.uM1=M4.mul(BIAS,vp);beginSh(1);const o={uVP:vp};use('stD',o);drawParts(mesh.w,null);const sv=cam.p;drawTrees('trD',planes(vp),{...o,...lightAxes()},2,1e9,false);gl.disable(gl.POLYGON_OFFSET_FILL)}
-function skin(prog,bones,M,o){const p=use(prog,o);gl.uniformMatrix4fv(p.u.uBones.l,false,bones);gl.bindVertexArray(M.vao);gl.drawElements(gl.TRIANGLES,M.n,gl.UNSIGNED_INT,0);S.dc++;S.tc+=M.n/3}
+function skin(prog,bones,M,o){const p=use(prog,o);gl.uniformMatrix4fv(p.u.uBones.l,false,bones);gl.bindVertexArray(M.vao);const n=M===mesh.town&&(prog==='skC'||Math.hypot(cam.p[0]-TOWN.body[12],cam.p[2]-TOWN.body[14])>210)?TOWN.farCount:M.n;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,0);S.dc++;S.tc+=n/3}
 function drawCape(up){const d=GEO.rib;gl.bindVertexArray(d.vao);if(up){gl.bindBuffer(gl.ARRAY_BUFFER,d.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,d.buf)}gl.drawArrays(gl.TRIANGLE_STRIP,0,d.n);S.dc++}
 // 挂在手上、背上的道具
 const slotB=new Float32Array(32*16);function drawSlots(prog,o){for(const n in HERO.slots){const M=HERO.slots[n];if(!M)continue;slotB.set(HERO.socket(n),0);skin(prog,slotB,M,o)}}
@@ -119,11 +120,27 @@ function updateSectors(force){const c=S.mode=='play'?pl.p:cam.p,ci=Math.floor(c[
   if(best&&(force||S.frame%3==0)){const t=performance.now(),q=buildSector(...best),R=rng(best[0]*31+best[1]);SECT.set(sk(...best),{i:best[0],j:best[1],mesh:q.m.i.length?q.m.build():null,col:new Collider([q.m]),trees:q.trees.map(t=>({...t,rot:R()*TAU,hue:R()*R(),sx:.88+R()*.24,ph:R()}))});secMs=Math.max(secMs,performance.now()-t)}
   for(const[k,q]of SECT)if(Math.max(Math.abs(q.i-ci),Math.abs(q.j-cj))>D+1){q.mesh&&q.mesh.free();SECT.delete(k)}return!!best}
 function drawSectors(prog,P,o){let u=false;for(const q of SECT.values()){if(!q.mesh)continue;if(!u){use(prog,o);u=true}drawParts(q.mesh,P)}}
-let wmt=-1;function wpush(p,r){let up=world.col.push(p,r);wmt=world.col.mt;const i=Math.floor(p[0]/SEC),j=Math.floor(p[2]/SEC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const q=SECT.get(sk(i+a,j+b));if(q){const u=q.col.push(p,r);if(u>up){up=u;wmt=q.col.mt}}}return up}
-function dynShadows(showHero){
-  const tb=TOWN.body,tc=[tb[12],tb[13]-14,tb[14]];const vt=lightM(tc,62,320,1024);U.uM2=M4.mul(BIAS,vt);U.uTownSh=1;beginSh(2);skin('skD',TOWN.bones,mesh.town,{uVP:vt});drawTrees('trD',planes(vt),{uVP:vt,...lightAxes()},2,1e9,true);
+let wmt=-1;function wpush(p,r){let up=world.col.push(p,r);wmt=world.col.mt;
+  const door=City.push(p,r),trial=Shrine.push(p,r);
+  if(door>up){up=door;wmt=City.mt}
+  if(trial>up){up=trial;wmt=0}
+  // 分区废墟可能越界，按最大外延预留 16 米，减少镜头反复查询。
+  const edge=16+r, east=Math.floor((p[0]+edge)/SEC),south=Math.floor((p[2]+edge)/SEC);
+  for(let i=Math.floor((p[0]-edge)/SEC);i<=east;i++)for(let j=Math.floor((p[2]-edge)/SEC);j<=south;j++){const q=SECT.get(sk(i,j));if(q){const u=q.col.push(p,r);if(u>up){up=u;wmt=q.col.mt}}}return up}
+function dynShadows(showHero,view){
+  const tb=TOWN.body,tc=[tb[12],tb[13]-14,tb[14]];
+  // 仅当行城及投影可见时更新独立阴影图。沿背光方向保留黄昏长影。
+  const reach=85/U.uSun[1];
+  const visible=sphIn(view,...tc,104)||sphIn(view,tc[0]-U.uSun[0]*reach*.5,tc[1]-26,tc[2]-U.uSun[2]*reach*.5,104+reach*.5);
+  U.uTownSh=visible?1:0;
+  if(visible){
+    const vt=lightM(tc,94,320,1024);U.uM2=M4.mul(BIAS,vt);beginSh(2);
+    skin('skD',TOWN.bones,mesh.town,{uVP:vt});drawTrees('trD',planes(vt),{uVP:vt,...lightAxes()},2,1e9,true);
+  }
   const f=norm([cam.t[0]-cam.p[0],0,cam.t[2]-cam.p[2]]),R=46;const c=add(S.mode=='play'?pl.p:add(cam.p,mulS(norm(sub(cam.t,cam.p)),30)),mulS(f,R*.62));const v0=lightM(c,R,420,1536);U.uM0=M4.mul(BIAS,v0);beginSh(0);const P=planes(v0);use('stD',{uVP:v0});drawParts(mesh.w,P);drawTrees('trD',P,{uVP:v0,...lightAxes()},1,1e9,false);
-  drawSectors('stD',P,{uVP:v0});if(showHero){skin('skD',HERO.bones,mesh.hero,{uVP:v0});use('stD',{uVP:v0});drawCape(true);drawSlots('skD',{uVP:v0})}
+  drawSectors('stD',P,{uVP:v0});
+  const sh={uVP:v0};City.draw('stD',P,sh);Shrine.draw('stD',P,sh);People.draw('skD',sh);
+  if(showHero){skin('skD',HERO.bones,mesh.hero,{uVP:v0});use('stD',{uVP:v0});drawCape(true);drawSlots('skD',{uVP:v0})}
   gl.disable(gl.POLYGON_OFFSET_FILL)}
 
 // ---------- 云 ----------
@@ -143,22 +160,23 @@ const scenePlanes=(vp)=>planes(vp);
 function render(){
   S.dc=S.tc=0;const asp=FB.w/FB.h;const fov=asp<1?Math.min(1.35,cam.fov*1.28):cam.fov;const V=M4.look(cam.p,cam.t),P=M4.persp(fov,asp,.3,6500),VP=M4.mul(P,V);
   U.uCam=cam.p;U.uTime=S.time;U.uVP=VP;const hero=S.mode=='play';
-  dynShadows(hero);
+  const pr=planes(VP);dynShadows(hero,pr);
   gl.clearColor(...U.uFogCol,1);
   const below=cam.p[1]<.05;
   // 倒影：把世界沿水面翻过来画一遍小图
   const refl=S.refl&&!below&&cam.p[1]<120;
   if(refl){const F=FB.refl,mir=M4.s(1,-1,1);gl.bindFramebuffer(gl.FRAMEBUFFER,F.f);gl.viewport(0,0,F.w,F.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const VR=M4.mul(V,mir),vp=M4.mul(P,VR),pr=planes(vp);const c0=cam.p;const mc=[c0[0],-c0[1],c0[2]];const o={uVP:vp,uCam:mc};
-    use('stC',o);drawParts(mesh.w,pr,330);drawParts(mesh.far,pr);drawTerrain('teC',pr,1,o);skin('skC',TOWN.bones,mesh.town,o);if(hero)skin('skC',HERO.bones,mesh.hero,o);
+    use('stC',o);drawParts(mesh.w,pr,330);drawParts(mesh.far,pr);drawTerrain('teC',pr,1,o);City.draw('stC',pr,o);Shrine.draw('stC',pr,o);if(sphIn(pr,TOWN.body[12],TOWN.body[13],TOWN.body[14],98))skin('skC',TOWN.bones,mesh.town,o);if(hero)skin('skC',HERO.bones,mesh.hero,o);
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);const ax=axes(VR);drawTrees('trC',pr,{...o,...ax},2,300);
     // 天空：反射镜头的射线
     {const R=VR.slice();R[12]=R[13]=R[14]=0;const Vn=V.slice();Vn[12]=Vn[13]=Vn[14]=0;const iv=M4.mul(mir,invVP(Vn,P));use('sky',{uIVP:iv});gl.depthFunc(gl.LEQUAL);gl.depthMask(false);gl.bindVertexArray(GEO.empty);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)}
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const sv=cam.p;drawClouds('clC',{...o,uCam:c0});gl.disable(gl.BLEND);gl.depthMask(true)}
   // 主画面
-  gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);gl.viewport(0,0,FB.w,FB.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const pr=planes(VP),ax=axes(V);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);gl.viewport(0,0,FB.w,FB.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const ax=axes(V);
   if(hero){skin('sk',HERO.bones,mesh.hero);use('st');drawCape();drawSlots('sk')}
-  use('st');drawParts(mesh.w,pr);drawSectors('st',pr);skin('sk',TOWN.bones,mesh.town);
+  use('st');drawParts(mesh.w,pr);drawSectors('st',pr);City.draw('st',pr);Shrine.draw('st',pr);People.draw('sk');
+  if(sphIn(pr,TOWN.body[12],TOWN.body[13],TOWN.body[14],98))skin('sk',TOWN.bones,mesh.town);
   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);drawTrees('tr',pr,ax);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   drawTerrain('te',pr,0);
   use('gr',{uHero:[pl.p[0],pl.p[1],pl.p[2],hero?sst(6,26,Math.hypot(...pl.v)):0],uGN:S.gn,uGS:.42});if(cam.p[1]-H(cam.p[0],cam.p[2])<40){gl.bindVertexArray(GEO.empty);gl.drawArraysInstanced(gl.TRIANGLES,0,9,S.gn*S.gn);S.dc++;S.tc+=S.gn*S.gn*3}
@@ -170,7 +188,7 @@ function render(){
   if(PET.n){use('pt',ax);gl.bindVertexArray(GEO.pt.v);gl.bindBuffer(gl.ARRAY_BUFFER,GEO.pt.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,PET.buf.subarray(0,PET.n*8));gl.drawArraysInstanced(gl.TRIANGLES,0,6,PET.n);S.dc++}
   use('fx',{uKind:0});drawParts(mesh.falls,null);
   drawClouds('cl');
-  use('fx',{uKind:1});drawParts(mesh.draft,null);for(const k of INTER)if(k.on&&k.mesh)drawParts(k.mesh,null);
+  use('fx',{uKind:1});drawParts(mesh.draft,null);Shrine.fx();for(const k of INTER)if(k.on&&k.mesh)drawParts(k.mesh,null);
   if(hero&&GEO.trail.n>3){use('fx',{uKind:2});const d=GEO.trail;gl.bindVertexArray(d.vao);gl.bindBuffer(gl.ARRAY_BUFFER,d.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,d.buf);gl.drawArrays(gl.TRIANGLE_STRIP,0,d.n)}
   use('mo',{uPx:FB.h/Math.tan(fov/2)*.5*2});gl.bindVertexArray(GEO.empty);gl.drawArrays(gl.POINTS,0,220);
   gl.disable(gl.BLEND);gl.depthMask(true);
@@ -183,7 +201,7 @@ function render(){
 
 // ---------- 操作 ----------
 const key={},joy={id:-1,x:0,y:0,ox:0,oy:0},look={id:-1,x:0,y:0,t:0},btn={jump:false,fly:false};
-addEventListener('keydown',e=>{if(e.repeat)return;if(e.code=='KeyE')useIt();key[e.code]=1;if(e.code=='Space'){btn.jump=true;pressJump();e.preventDefault()}if(e.code.startsWith('Shift'))btn.fly=true;if(S.mode=='tour')setMode('play')});
+addEventListener('keydown',e=>{if(e.repeat)return;if(Journal.open){if(e.code==='Escape'||e.code==='KeyE')Journal.close();return}if(S.mode==='play'&&e.code==='KeyJ'){Journal.book();return}if(e.code=='KeyE')useIt();key[e.code]=1;if(e.code=='Space'){btn.jump=true;pressJump();e.preventDefault()}if(e.code.startsWith('Shift'))btn.fly=true;if(S.mode=='tour')setMode('play')});
 addEventListener('keyup',e=>{key[e.code]=0;if(e.code=='Space')btn.jump=false;if(e.code.startsWith('Shift'))btn.fly=false});
 cv.addEventListener('pointerdown',e=>{if(S.mode=='tour'){setMode('play');return}if(S.mode!='play')return;try{cv.setPointerCapture(e.pointerId)}catch(_){ }if(e.pointerType!='mouse'&&e.clientX<innerWidth*.45&&joy.id<0){joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.x=joy.y=0;const j=$('joy');j.style.left=e.clientX+'px';j.style.top=e.clientY+'px';j.classList.add('on')}else if(look.id<0){look.id=e.pointerId;look.x=e.clientX;look.y=e.clientY}});
 cv.addEventListener('pointermove',e=>{if(e.pointerId==joy.id){let x=(e.clientX-joy.ox)/52,y=(e.clientY-joy.oy)/52;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;$('nub').style.transform=`translate(${x*34}px,${y*34}px)`}
@@ -194,8 +212,13 @@ function hold(id,n,f){const b=$(id);b.addEventListener('pointerdown',e=>{e.preve
 $('bUse').addEventListener('pointerdown',e=>{e.preventDefault();useIt()});$('bFace').onclick=()=>{const L=EXPR;S.fi=((S.fi||0)+1)%L.length;HERO.setExpr(L[S.fi]);$('bFace').textContent='表情 '+['正常','惊讶','开心','疑惑','战斗'][S.fi]};
 hold('bJump','jump',pressJump);hold('bFly','fly');
 function pressJump(){pl.jumpT=.14}
-document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-function blur0(){for(const k in key)key[k]=0;btn.jump=btn.fly=false}addEventListener('blur',blur0);
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(!e.target.closest('#card'))e.preventDefault()},{passive:false});
+function blur0(){
+  for(const k in key)key[k]=0;
+  btn.jump=btn.fly=false;pl.jumpT=0;joy.id=look.id=-1;joy.x=joy.y=0;
+  $('joy').classList.remove('on');$('nub').style.transform='';
+  $('bFly').classList.remove('on');$('bJump').classList.remove('on');
+}addEventListener('blur',blur0);
 
 // ---------- 主角物理 ----------
 let townPrev=null;
@@ -203,39 +226,53 @@ function stepPlayer(dt){
   let ix=(key.KeyD||key.ArrowRight?1:0)-(key.KeyA||key.ArrowLeft?1:0)+joy.x,iz=(key.KeyW||key.ArrowUp?1:0)-(key.KeyS||key.ArrowDown?1:0)-joy.y;const il=Math.min(1,Math.hypot(ix,iz));if(il>.05){const l=Math.hypot(ix,iz);ix=ix/l*il;iz=iz/l*il}else ix=iz=0;
   const sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);const wish=[sy*iz-cy*ix,0,cy*iz+sy*ix];
   // 站在小镇上时跟着小镇走
-  if(pl.onTown&&townPrev){const l=M4.pt(M4.invRigid(townPrev),pl.p),q=M4.pt(TOWN.body,l);const dy=Math.atan2(TOWN.body[8],TOWN.body[10])-Math.atan2(townPrev[8],townPrev[10]);pl.p=q;pl.yaw+=dy;cam.yaw+=dy}
-  pl.jumpT-=dt;const v=pl.v;const draft=DRAFTS.find(d=>Math.hypot(pl.p[0]-d[0],pl.p[2]-d[1])<d[2]+1.2&&pl.p[1]>d[3]-3&&pl.p[1]<d[4]);
+  if(pl.onTown&&townPrev){const l=M4.pt(M4.invRigid(townPrev),pl.p),q=M4.pt(TOWN.body,l);const dy=lerpAng(0,Math.atan2(TOWN.body[8],TOWN.body[10])-Math.atan2(townPrev[8],townPrev[10]),1);
+    pl.p=q;pl.yaw+=dy;cam.yaw+=dy;
+    if(dy)pl.v=M4.dir(M4.ry(dy),pl.v)}
+  pl.jumpT-=dt;const v=pl.v;const trial=Shrine.draft(),inside=d=>Math.hypot(pl.p[0]-d[0],pl.p[2]-d[1])<d[2]+1.2&&pl.p[1]>d[3]-3&&pl.p[1]<d[4];const draft=trial&&inside(trial)?trial:DRAFTS.find(inside);
   pl.flying=btn.fly&&pl.en>0&&(!pl.ground||pl.fly>.12);if(btn.fly)pl.fly+=dt;else pl.fly=0;
   if(btn.fly&&pl.ground&&pl.fly>0&&pl.fly<.10){v[1]=6.5;pl.ground=false;pl.p[1]+=.08}
   const turn=(to,k)=>{const o=pl.yaw;pl.yaw=lerpAng(pl.yaw,to,1-Math.exp(-dt*k));let d=(pl.yaw-o)/dt;pl.bank=mix(pl.bank,clamp(d*.42,-.9,.9),1-Math.exp(-dt*5))};
   if(pl.flying){const cp=clamp(-cam.pitch+.18,-1.1,1.0);let hd=[sy*Math.cos(cp),Math.sin(cp),cy*Math.cos(cp)];if(il>.2){const a=Math.atan2(ix,Math.max(iz,.0)+1e-3)*.8;const c=Math.cos(-a),s=Math.sin(-a);hd=[hd[0]*c+hd[2]*s,hd[1],-hd[0]*s+hd[2]*c]}
-    const sp=24;for(let i=0;i<3;i++)v[i]+=(hd[i]*sp-v[i])*(1-Math.exp(-dt*3.2));if(btn.jump)v[1]+=16*dt;pl.en-=dt/11;turn(Math.atan2(v[0],v[2]),7);pl.glide=false}
+    const sp=24;for(let i=0;i<3;i++)v[i]+=(hd[i]*sp-v[i])*(1-Math.exp(-dt*3.2));if(btn.jump)v[1]+=16*dt;if(pl.onTown&&Shrine.s.stage===6)pl.windUntil=S.time+8;
+    pl.en-=dt/11*(Journal.data.charm?.8:1)*(pl.windUntil>S.time?.5:1);turn(Math.atan2(v[0],v[2]),7);pl.glide=false}
   else if(pl.ground){const sp=il>.1&&!HERO.action?mix(2.2,7.4,sst(.25,.95,il)):0;const k=1-Math.exp(-dt*11);v[0]+=(wish[0]/(il||1)*sp-v[0])*k;v[2]+=(wish[2]/(il||1)*sp-v[2])*k;pl.en=Math.min(1,pl.en+dt*.9);if(il>.1)turn(Math.atan2(wish[0],wish[2]),12);else pl.bank*=.9;pl.glide=false;
     if(pl.jumpT>0){v[1]=8.2;pl.ground=false;pl.jumpT=0;pl.p[1]+=.05;pl.air=.25}else v[1]=Math.min(v[1],0)-22*dt}
   else{pl.glide=btn.jump&&(v[1]<1.2||pl.glide);if(pl.glide){pl.en=Math.min(1,pl.en+dt*.05);const f=[Math.sin(pl.yaw),0,Math.cos(pl.yaw)];const sp=il>.1?12.5:8.5;if(il>.1)turn(Math.atan2(wish[0],wish[2]),2.6);else pl.bank*=.95;const k=1-Math.exp(-dt*1.6);v[0]+=(f[0]*sp-v[0])*k;v[2]+=(f[2]*sp-v[2])*k;v[1]+=(-1.9-v[1])*(1-Math.exp(-dt*3))}
     else{v[1]-=19*dt;const k=1-Math.exp(-dt*2.2);if(il>.1){v[0]+=(wish[0]*7.4-v[0])*k;v[2]+=(wish[2]*7.4-v[2])*k;turn(Math.atan2(wish[0],wish[2]),6)}else{v[0]*=1-dt*.5;v[2]*=1-dt*.5;pl.bank*=.95}v[1]=Math.max(v[1],-38)}}
-  if(draft&&!pl.flying){v[1]+=((btn.jump||pl.glide?17:9)-v[1])*(1-Math.exp(-dt*2.4));if(il<.1){const k=1-Math.exp(-dt*3);v[0]+=((draft[0]-pl.p[0])*1.5-v[0])*k;v[2]+=((draft[1]-pl.p[2])*1.5-v[2])*k}pl.ground=false;pl.en=Math.min(1,pl.en+dt*.8)}
+  if(draft&&!pl.flying){if(draft===trial)v[1]=mix(v[1],13,1-Math.exp(-dt*7));else v[1]+=((btn.jump||pl.glide?17:9)-v[1])*(1-Math.exp(-dt*2.4));if(il<.1){const k=1-Math.exp(-dt*3);v[0]+=((draft[0]-pl.p[0])*1.5-v[0])*k;v[2]+=((draft[1]-pl.p[2])*1.5-v[2])*k}pl.ground=false;pl.en=Math.min(1,pl.en+dt*.8)}
   // 世界边缘的风
   const mR=Math.max(Math.abs(pl.p[0]),Math.abs(pl.p[2]));if(mR>470){v[0]-=Math.sign(pl.p[0])*Math.max(0,Math.abs(pl.p[0])-470)*dt*3;v[2]-=Math.sign(pl.p[2])*Math.max(0,Math.abs(pl.p[2])-470)*dt*3}if(pl.p[1]>290)v[1]-=(pl.p[1]-290)*dt*2;
-  const n=Math.max(1,Math.ceil(len(v)*dt/.22));const was=pl.ground;const vy0=v[1];pl.ground=false;let onT=false;const nearT=TOWN.body&&Math.hypot(pl.p[0]-TOWN.body[12],pl.p[2]-TOWN.body[14])<46&&pl.p[1]>TOWN.body[13]-26;
+  const n=Math.max(1,Math.ceil(len(v)*dt/.22));const was=pl.ground;const vy0=v[1];pl.ground=false;let onT=false;const nearT=TOWN.body&&Math.hypot(pl.p[0]-TOWN.body[12],pl.p[2]-TOWN.body[14])<80&&pl.p[1]>TOWN.body[13]-36;
   for(let s=0;s<n;s++){const old=[...pl.p],ov=[...v];pl.p=add(pl.p,mulS(v,dt/n));let up=-2;for(const h of[.36,.92]){const c=[pl.p[0],pl.p[1]+h,pl.p[2]];const u=wpush(c,.35);if(u>-2){up=Math.max(up,h<.5?u:-1);if(h<.5&&u>.55)pl.mt=wmt;const d=[c[0]-pl.p[0],c[1]-pl.p[1]-h,c[2]-pl.p[2]];pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}
-    if(nearT){const iv=M4.invRigid(TOWN.body);for(const h of[.36,.92]){const w=[pl.p[0],pl.p[1]+h,pl.p[2]],c=M4.pt(iv,w),c0=[...c];const u=TOWN.col.push(c,.35);if(u>-2){if(h<.5&&u>.55){up=Math.max(up,u);onT=true;pl.mt=TOWN.col.mt}const d=M4.dir(TOWN.body,sub(c,c0));pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}}
+    if(nearT){const iv=TOWN.inverse;for(const h of[.36,.92]){const w=[pl.p[0],pl.p[1]+h,pl.p[2]],c=M4.pt(iv,w),c0=[...c];const u=TOWN.col.push(c,.35);if(u>-2){if(h<.5&&u>.55){up=Math.max(up,u);onT=true;pl.mt=TOWN.col.mt}const d=M4.dir(TOWN.body,sub(c,c0));pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}}
     // 矮台阶：被挡住时抬脚试一步
     const mvx=ov[0]*dt/n,mvz=ov[2]*dt/n,ml=Math.hypot(mvx,mvz);if(was&&up<.55&&up>-2&&ml>.004&&((pl.p[0]-old[0])*mvx+(pl.p[2]-old[2])*mvz)/ml<ml*.8){
-      const iv=nearT?M4.invRigid(TOWN.body):null;const free=q=>{for(const h of[.40,.92]){const c=[q[0],q[1]+h,q[2]],c1=[...c];wpush(c,.33);if(len(sub(c,c1))>.012)return false;if(iv){const e=M4.pt(iv,c1),e0=[...e];TOWN.col.push(e,.33);if(len(sub(e,e0))>.012)return false}}return true};
-      const k=(ml+.05)/ml;const q=[old[0]+mvx*k,old[1]+.46,old[2]+mvz*k];if(free(q)){for(let i=0;i<9;i++){const w=[q[0],q[1]-.05,q[2]];if(!free(w))break;q[1]=w[1]}pl.p=q;v[0]=ov[0];v[2]=ov[2];v[1]=0;up=1;if(nearT&&q[1]>25)onT=true}}
+      const iv=nearT?TOWN.inverse:null;const free=q=>{for(const h of[.40,.92]){const c=[q[0],q[1]+h,q[2]],c1=[...c];wpush(c,.33);if(len(sub(c,c1))>.012)return false;if(iv){const e=M4.pt(iv,c1),e0=[...e];TOWN.col.push(e,.33);if(len(sub(e,e0))>.012)return false}}return true};
+      const k=(ml+.05)/ml;const q=[old[0]+mvx*k,old[1]+.46,old[2]+mvz*k];if(free(q)){for(let i=0;i<9;i++){const w=[q[0],q[1]-.05,q[2]];if(!free(w))break;q[1]=w[1]}pl.p=q;v[0]=ov[0];v[2]=ov[2];v[1]=0;up=1;if(nearT&&pl.onTown)onT=true}}
     if(up>.55)pl.ground=true;
     const g=Math.max(H(pl.p[0],pl.p[2]),-.15);if(pl.p[1]<=g+.02||(was&&up<=.55&&vy0<=0&&!pl.flying&&pl.p[1]-g<.28)){pl.p[1]=g;if(v[1]<0)v[1]=0;pl.ground=true;pl.mt=-1}}
   if(was&&!pl.ground&&vy0<=0&&v[1]<=.01&&!pl.flying&&pl.jumpT<=0){pl.coy=(pl.coy||0)+dt;if(pl.coy<.12)pl.ground=true}else pl.coy=0;
-  if(pl.ground&&!was&&vy0<-5){HERO.land=1;landFx(vy0);HERO.fire('land',vy0);if(vy0<-24)HERO.setExpr('confused',1.8)}if(pl.ground)pl.onTown=onT||(pl.onTown&&was&&pl.p[1]>25&&nearT);else if(!nearT)pl.onTown=false;
+  if(pl.ground&&!was&&vy0<-5){HERO.land=1;landFx(vy0);HERO.fire('land',vy0);if(vy0<-24)HERO.setExpr('confused',1.8)}if(pl.ground)pl.onTown=onT||(pl.onTown&&was&&pl.coy>0&&nearT);
+  else if(!nearT||pl.flying||pl.glide||pl.p[1]<TOWN.body[13]-12)pl.onTown=false;
   // 在小镇上站定时锁住脚下位置，不会慢慢滑
   if(pl.onTown&&pl.ground&&il<.05&&was&&Math.hypot(v[0],v[2])<.35){if(!pl.anc)pl.anc=M4.pt(M4.invRigid(TOWN.body),pl.p);else pl.p=M4.pt(TOWN.body,pl.anc)}else pl.anc=null;
   pl.en=clamp(pl.en)}
 // ---------- 互动 ----------
 let near=null,toastT=0;const toast=t=>{$('toast').textContent=t;$('toast').classList.add('on');toastT=3.2};
-function interact(dt){near=null;let bd=1e9;for(const k of INTER){if(k.town)k.p=M4.pt(TOWN.body,k.lp);const d=len(sub(pl.p,k.p));if(d<k.r&&d<bd&&!k.on){bd=d;near=k}}$('bUse').classList.toggle('off',!near||!!HERO.action);if(toastT>0&&(toastT-=dt)<=0)$('toast').classList.remove('on');
+function interact(dt){near=null;let bd=1e9;for(const k of INTER){if(k.town)k.p=M4.pt(TOWN.body,k.lp);const d=len(sub(pl.p,k.p));if(d<k.r&&d<bd&&!k.on){bd=d;near=k}}near=Shrine.action()||Journal.nearby()||near;
+  const b=$('bUse'),label=near?.label||(near?.name==='湖畔神庙'?'唤风':'触碰');
+  if(b.textContent!==label)b.textContent=label;
+  b.classList.toggle('off',!near||!!HERO.action||!pl.ground||Journal.open);Journal.hud();if(toastT>0&&(toastT-=dt)<=0)$('toast').classList.remove('on');
   if(pl.onTown&&!S.metTown){S.metTown=1;HERO.setExpr('surprise',2)}}
-function useIt(){if(!near||HERO.action||!pl.ground)return;const k=near,t=k.town?M4.pt(TOWN.body,[k.lp[0],k.lp[1],k.lp[2]-2]):k.beam;pl.yaw=Math.atan2(t[0]-pl.p[0],t[2]-pl.p[2]);HERO.act('interact',()=>{k.on=true;HERO.setExpr('happy',2.6);Snd.play('chime',{v:.34});const n=INTER.filter(q=>q.on).length;toast(k.name+' 已唤醒　'+n+' / '+INTER.length);HERO.fire('unlock',k)})}
+function useIt(){
+  if(S.mode!=='play'||Journal.open)return;
+  if(near&&pl.ground&&!HERO.action&&(near.run||near.name==='湖畔神庙')){
+    const k=near;if(!k.run&&Shrine.s.stage>=4){toast('铜门已打开，走进门内取钥石');return}
+    pl.yaw=Math.atan2(k.p[0]-pl.p[0],k.p[2]-pl.p[2]);
+    HERO.act('interact',()=>{if(len(sub(k.p,pl.p))<4)(k.run||Journal.trial)()});return
+  }
+  if(!near||HERO.action||!pl.ground)return;const k=near,t=k.town?M4.pt(TOWN.body,[k.lp[0],k.lp[1],k.lp[2]-2]):k.beam;pl.yaw=Math.atan2(t[0]-pl.p[0],t[2]-pl.p[2]);HERO.act('interact',()=>{k.on=true;HERO.setExpr('happy',2.6);Snd.play('chime',{v:.34});const n=INTER.filter(q=>q.on).length;toast(k.name+' 已唤醒　'+n+' / '+INTER.length);HERO.fire('unlock',k)})}
 // ---------- 脚下是什么 ----------
 // 返回 grass dirt stone water wood metal
 function surface(){const m=pl.mt;if(m!=-1&&m!==undefined)return m==1?'grass':m==9?'wood':m==8?'metal':'stone';const h=H(pl.p[0],pl.p[2]);if(h<-.05)return'water';if(h<.95||ctlAt(pl.p[0],pl.p[2],1)>.42)return'dirt';return ctlAt(pl.p[0],pl.p[2],0)>.3?'grass':slope(pl.p[0],pl.p[2],1.5)>.7?'stone':'dirt'}
@@ -252,7 +289,7 @@ function ambience(dt){const play=S.mode=='play',c=play?pl.p:cam.p,sp=play?Math.h
   if(play){if(fl&&!wasWing)Snd.play('cloth',{v:.22});wasWing=fl;
     if(!pl.ground&&pl.p[1]<1.7&&H(pl.p[0],pl.p[2])<-.2&&sp>10&&(skim-=dt)<=0){skim=.075;splash(pl.p,.28,mulS(pl.v,1.3));if(Math.random()<.34)Snd.play('water',{v:.13,r:1.15})}}
   TOWN.feet.forEach((f,i)=>{const a=footAge[i];if(a!==undefined&&a<0&&f.age>=0){const d=Math.hypot(f[0]-c[0],f[2]-c[2],(f[1]-c[1])*.6),k=1/(1+(d/34)**2);if(k>.03&&S.mode!='title'){const fw=norm(sub(cam.t,cam.p)),pan=clamp(((f[2]-c[2])*fw[0]-(f[0]-c[0])*fw[2])/(d+12),-1,1);Snd.play('stomp',{v:.55*k,pan});if(f[1]-ANK<.2)Snd.play('splash',{v:.40*k,pan,r:.72,dl:.04})}}footAge[i]=f.age})}
-function camBlocked(p){if(p[1]<H(p[0],p[2])+.35)return true;const q=[...p];if(wpush(q,.28)>-2)return true;if(TOWN.body&&Math.hypot(p[0]-TOWN.body[12],p[2]-TOWN.body[14])<46&&p[1]>TOWN.body[13]-26){const c=M4.pt(M4.invRigid(TOWN.body),p);if(TOWN.col.push(c,.28)>-2)return true}return false}
+function camBlocked(p){if(p[1]<H(p[0],p[2])+.35)return true;const q=[...p];if(wpush(q,.28)>-2)return true;if(TOWN.body&&Math.hypot(p[0]-TOWN.body[12],p[2]-TOWN.body[14])<80&&p[1]>TOWN.body[13]-36){const c=M4.pt(TOWN.inverse,p);if(TOWN.col.push(c,.28)>-2)return true}return false}
 let camD=6,focus=null;
 function followCam(dt){const sp=Math.hypot(...pl.v);if(look.id<0&&(joy.id>=0||pl.flying)&&S.time-look.t>1.2&&!pl.flying&&sp>2){const d=lerpAng(cam.yaw,pl.yaw,1)-cam.yaw;if(Math.abs(d)<2.2)cam.yaw+=d*(1-Math.exp(-dt*.7))}
   const f0=[pl.p[0],pl.p[1]+1.12,pl.p[2]];if(!focus||len(sub(f0,focus))>12)focus=f0;const k=1-Math.exp(-dt*(pl.ground?16:13));focus=mix3(focus,f0,pl.onTown?1:k);
@@ -269,8 +306,8 @@ const SHOTS=[
   {a:[92,204,-238],b:[128,196,-226],t:[165,176,-318],t2:[165,178,-318],f:.95},
   {a:[0,0,0],b:[0,0,0],deck:1,f:.98}];
 let shot={i:0,t:0};const DUR=11;
-function tourCam(dt,i,u){const s=SHOTS[i],e=u;let p=mix3(s.a,s.b,e),t;if(s.deck){const B=TOWN.body;p=M4.pt(B,[mix(30,24,e),mix(16,24,e),mix(46,36,e)]);t=M4.pt(B,[0,7,0])}else if(s.town){t=add([TOWN.body[12],TOWN.body[13],TOWN.body[14]],[0,-8,0])}else t=mix3(s.t,s.t2,e);p[1]=Math.max(p[1],H(p[0],p[2])+1);cam.p=p;cam.t=t;cam.fov=s.f}
-function setMode(m){S.mode=m;document.body.dataset.mode=m;$('title').classList.toggle('off',m!='title');shot.t=0;$('fade').style.opacity=0;if(m=='play'){focus=null;blur0()}}
+function tourCam(dt,i,u){const s=SHOTS[i],e=u;let p=mix3(s.a,s.b,e),t;if(s.deck){const B=TOWN.body;p=M4.pt(B,[mix(64,48,e),mix(30,45,e),mix(89,71,e)]);t=M4.pt(B,[0,7,0])}else if(s.town){t=add([TOWN.body[12],TOWN.body[13],TOWN.body[14]],[0,-8,0])}else t=mix3(s.t,s.t2,e);p[1]=Math.max(p[1],H(p[0],p[2])+1);cam.p=p;cam.t=t;cam.fov=s.f}
+function setMode(m){if(S.mode==='title')S.departure=S.time;S.mode=m;document.body.dataset.mode=m;$('title').classList.toggle('off',m!='title');shot.t=0;$('fade').style.opacity=0;if(m=='play'){focus=null;blur0()}}
 
 // ---------- 拖尾与飘带 ----------
 function strips(dt){HERO.capeMesh(GEO.rib);
@@ -289,9 +326,12 @@ function setQ(q){S.q=q;S.scale=1;perf.max=1;perf.drops=[];perf.hold=2;S.refl=q!=
 // ---------- 循环 ----------
 function update(dt){S.time+=dt;S.frame++;
   if(S.dusk!=S.duskT){const d=S.duskT-S.dusk;S.dusk=Math.abs(d)<dt/2.8?S.duskT:S.dusk+Math.sign(d)*dt/2.8;const m1=U.uM1;palette();U.uM1=m1;if(S.frame%5==0||S.dusk==S.duskT)staticShadow()}
-  townPrev=TOWN.body;animTown(TOWN,S.time,TOWN.bones);
+  townPrev=TOWN.body;animTown(TOWN,S.mode==='title'?0:S.time-(S.departure||0),TOWN.bones);
+  TOWN.inverse=M4.invRigid(TOWN.body);
+  City.update(dt);People.update(dt);Shrine.update(dt);
+  if(S.mode!=='play'&&pl.onTown&&townPrev)pl.p=M4.pt(TOWN.body,pl.anc||M4.pt(M4.invRigid(townPrev),pl.p));
   for(let i=PUFF.length-1;i>=0;i--)if((PUFF[i].t+=dt)>PUFF[i].L)PUFF.splice(i,1);updateSectors();ambience(dt);petalUpdate(dt,S.mode=='play'?pl.p:cam.p,S.mode=='play'?pl.v:[0,0,0],S.time,0);
-  if(S.mode=='play'){const y0=pl.yaw;stepPlayer(dt);pl.turn=(lerpAng(y0,pl.yaw,1)-y0)/dt;interact(dt);const v=pl.v,sp=Math.hypot(v[0],v[2]);HERO.animate(dt,{ground:pl.ground,speed:sp,vy:v[1],flying:pl.flying,gliding:pl.glide,bank:pl.bank,turn:pl.turn});HERO.solve(M4.chain(M4.t(...pl.p),M4.ry(pl.yaw)));HERO.cape(dt,pl.onTown&&townPrev?v:v,pl.ground?pl.p[1]:null);followCam(dt);strips(dt);
+  if(S.mode=='play'){const y0=pl.yaw;stepPlayer(dt);People.separate(pl.p);pl.turn=(lerpAng(y0,pl.yaw,1)-y0)/dt;interact(dt);const v=pl.v,sp=Math.hypot(v[0],v[2]);HERO.animate(dt,{ground:pl.ground,speed:sp,vy:v[1],flying:pl.flying,gliding:pl.glide,bank:pl.bank,turn:pl.turn});HERO.solve(M4.chain(M4.t(...pl.p),M4.ry(pl.yaw)));HERO.cape(dt,pl.onTown&&townPrev?v:v,pl.ground?pl.p[1]:null);followCam(dt);strips(dt);
     $('en').style.strokeDashoffset=(1-pl.en)*207}
   else{shot.t+=dt/DUR;if(shot.t>=1){shot.t=0;shot.i=(shot.i+1)%SHOTS.length}const u=shot.t;$('fade').style.opacity=Math.max(sst(.94,1,u),sst(.05,0,u));tourCam(dt,shot.i,u)}}
 let lt=0;
@@ -302,6 +342,6 @@ const sndBtn=v=>{Snd.setOn(v);$('bSnd').textContent=v?'声音 开':'声音 关';
 $('go').onclick=()=>{Snd.init();setMode('play');setTimeout(()=>$('tip').classList.add('gone'),14000)};$('bTour').onclick=()=>setMode(S.mode=='tour'?'play':'tour');
 $('bSun').onclick=()=>{S.duskT=S.duskT?0:1;$('bSun').textContent=S.duskT?'黄昏':'晴天'};$('bQ').onclick=()=>setQ({auto:'high',high:'low',low:'auto'}[S.q]);
 $('bHide').onclick=()=>{document.body.classList.add('clean')};$('show').onclick=()=>document.body.classList.remove('clean');
-$('bTown').onclick=()=>{setMode('play');const p=M4.pt(TOWN.body,[0,1.2,16.5]);pl.p=p;pl.v=[0,0,0];pl.onTown=true;pl.yaw=Math.atan2(TOWN.body[8],TOWN.body[10])+Math.PI;cam.yaw=pl.yaw;cam.pitch=.12;focus=null;pl.ground=true};
+$('bTown').onclick=()=>{setMode('play');const p=M4.pt(TOWN.body,[28,.7,0]);pl.p=p;pl.v=[0,0,0];pl.onTown=true;pl.anc=null;pl.flying=pl.glide=false;HERO.action=null;pl.yaw=Math.atan2(TOWN.body[8],TOWN.body[10])-Math.PI/2;cam.yaw=pl.yaw;cam.pitch=.12;focus=null;pl.ground=true};
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;$('load').classList.remove('off');status('画面被系统收回了，请刷新页面',0)});
 boot().then(()=>{let q='auto';try{q=localStorage.getItem('xc-q')||'auto'}catch(_){}if(ready&&q!='auto')setQ(q)}).catch(e=>{console.error(e);$('load').classList.remove('off');status('出错了：'+String(e.message||e).slice(0,160),0)});
