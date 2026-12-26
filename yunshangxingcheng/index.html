@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>云上行城</title>
+<meta name="claude:search" content="云上行城：一个手绘动画风格的 3D 世界画风样板。玩家操控戴米白头盔、披橙色披风的小骑士，在石头花园、湖泊、悬崖和浮空岛之间奔跑、滑翔、飞行，还能登上一座四条腿的石头巨兽背上的行走小镇。可切换晴天与黄昏，并显示实时帧数。网页游戏，手机、平板和电脑都能玩。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&display=swap">
+<style>
+:root{color-scheme:light;--ink:#143a52;--sky:#bfe6f5;--sun:#ffe9b0;--serif:"ZCOOL XiaoWei","Songti SC","STSong","Noto Serif SC",serif;--sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+ --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fcdea;color:#fff;font:15px/1.5 var(--sans);-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.off{opacity:0!important;pointer-events:none!important;visibility:hidden}
+#load,#title{position:fixed;inset:0;transition:opacity .8s,visibility .8s}
+</style>
+</head>
+<body data-mode="title">
+<canvas id="c" aria-label="3D 游戏画面"></canvas>
+<style>
+#fade{position:fixed;inset:0;background:#dff2f8;opacity:0;pointer-events:none}
+#load{background:linear-gradient(#3f9bd8,#a9dcf0 62%,#8fc46a 62.2%,#6fae4e);display:grid;place-content:center;text-align:center;z-index:9}
+#load b{font:400 44px/1.05 var(--serif)}#load i{display:block;width:220px;height:5px;border-radius:3px;background:#ffffff55;margin:18px auto 10px;overflow:hidden}#lb{display:block;height:100%;width:0;background:#fff;transition:width .3s}
+#title{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:24px calc(28px + var(--r)) calc(30px + var(--b)) calc(32px + var(--l));background:linear-gradient(0deg,#0f3a5488,#0f3a5400 52%)}
+#title h1{margin:0;font:400 clamp(46px,9vmin,84px)/1.05 var(--serif);text-shadow:0 2px 18px #0c3a5a66}
+#title p{margin:8px 0 18px;max-width:30em;font-size:16px;text-shadow:0 1px 8px #0c3a5a99}
+#go{min-height:52px;padding:0 34px;border-radius:26px;background:var(--sun);color:var(--ink);font-size:19px;font-weight:600}
+#go:active{transform:scale(.97)}
+</style>
+<div id="fade"></div>
+<div id="title" class="off"><h1>云上行城</h1><p>画风样板：先看世界、主角和行走小镇，随便跑、随便飞。</p><button id="go">进入世界</button></div>
+<style>
+.hud{position:fixed;transition:opacity .6s}
+#top{top:calc(10px + var(--t));right:calc(12px + var(--r));display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:calc(100vw - 24px)}
+#top button{min-height:44px;padding:0 14px;border-radius:22px;background:#12405c80;font-size:14px}
+#top button:active{background:#12405cc0}
+#fps{top:calc(18px + var(--t));left:calc(16px + var(--l));font-size:13px;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #0c3a5acc}
+#act{right:calc(20px + var(--r));bottom:calc(20px + var(--b));width:190px;height:170px;pointer-events:none}
+#act button{position:absolute;pointer-events:auto;border-radius:50%;background:#12405c70;box-shadow:inset 0 0 0 2px #ffffffb0;font-weight:600}
+#act button.on{background:#ffffff66}
+#bJump{width:76px;height:76px;left:0;bottom:0;font-size:17px}#bFly{width:92px;height:92px;right:0;bottom:46px;font-size:19px;box-shadow:none!important}
+#bUse{width:68px;height:68px;left:8px;bottom:92px;background:#1c93a8c0!important;font-size:16px}
+#toast{left:50%;top:calc(74px + var(--t));transform:translateX(-50%);padding:9px 20px;border-radius:22px;background:#12405cb0;font-size:16px;opacity:0;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
+#bFly svg{position:absolute;inset:0;transform:rotate(-90deg)}#en{transition:stroke-dashoffset .1s linear}
+#joy{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;box-shadow:inset 0 0 0 2px #ffffff90;background:#12405c30;opacity:0;pointer-events:none;transition:opacity .15s}#joy.on{opacity:1}
+#nub{position:absolute;inset:32px;border-radius:50%;background:#ffffffc0}
+#tip{left:calc(20px + var(--l));bottom:calc(18px + var(--b));font-size:13px;text-shadow:0 1px 5px #0c3a5acc;max-width:min(46vw,420px);pointer-events:none}
+#show{position:fixed;top:calc(10px + var(--t));right:calc(12px + var(--r));width:44px;height:44px;border-radius:50%;background:#12405c50;display:none}
+@media(orientation:portrait){#tip{bottom:calc(190px + var(--b));max-width:80vw}}
+#tip.gone{opacity:0}
+body:not([data-mode=play]) #act,body:not([data-mode=play]) #tip,body[data-mode=title] #top,body[data-mode=title] #fps,body:not([data-mode=play]) #toast{opacity:0;pointer-events:none;visibility:hidden}
+body:not([data-mode=play]) #act button{pointer-events:none}
+.clean .hud{opacity:0!important;pointer-events:none!important;visibility:hidden}.clean #show{display:block}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="fps" class="hud"></div>
+<div id="top" class="hud"><button id="bSun">晴天</button><button id="bTown">去小镇</button><button id="bTour">巡游</button><button id="bQ">画质 自动</button><button id="bSnd">声音 开</button><button id="bFace">表情 正常</button><button id="bHide">隐藏界面</button></div>
+<button id="show" aria-label="显示界面">＋</button>
+<div id="tip" class="hud">左边拖动走路，右边拖动看四周。按住“飞”朝镜头方向飞；空中按住“跳”张翼滑翔。</div>
+<div id="toast" class="hud"></div>
+<div id="joy"><div id="nub"></div></div>
+<div id="act" class="hud"><button id="bUse" class="off">触碰</button><button id="bJump">跳</button><button id="bFly"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="42" fill="none" stroke="#ffffff50" stroke-width="5"/><circle id="en" cx="46" cy="46" r="33" fill="none" stroke="#7ff0e4" stroke-width="5" stroke-linecap="round" stroke-dasharray="207"/></svg>飞</button></div>
+<div id="load"><div><b>云上行城</b><i><span id="lb"></span></i><span id="lt">准备中</span></div></div>
+<script src="js/core.js"></script><script src="js/shaders.js"></script><script src="js/world.js"></script><script src="js/town.js"></script><script src="js/hero.js"></script><script src="js/audio.js"></script><script src="js/petals.js"></script><script src="js/main.js"></script>
+</body>
+</html>
