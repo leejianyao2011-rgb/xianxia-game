@@ -223,7 +223,7 @@ function stepPlayer(dt){
   // 世界边缘的风
   const mR=Math.max(Math.abs(pl.p[0]),Math.abs(pl.p[2]));if(mR>470){v[0]-=Math.sign(pl.p[0])*Math.max(0,Math.abs(pl.p[0])-470)*dt*3;v[2]-=Math.sign(pl.p[2])*Math.max(0,Math.abs(pl.p[2])-470)*dt*3}if(pl.p[1]>290)v[1]-=(pl.p[1]-290)*dt*2;
   const n=Math.max(1,Math.ceil(len(v)*dt/.22));const was=pl.ground;const vy0=v[1];pl.ground=false;let onT=false;const nearT=TOWN&&Math.hypot(pl.p[0]-TOWN.body[12],pl.p[2]-TOWN.body[14])<80&&pl.p[1]>TOWN.body[13]-36;
-  for(let s=0;s<n;s++){const old=[...pl.p],ov=[...v];pl.p=add(pl.p,mulS(v,dt/n));let up=-2;for(const h of[.36,.92]){const c=[pl.p[0],pl.p[1]+h,pl.p[2]];const u=wpush(c,.35);if(u>-2){up=Math.max(up,h<.5?u:-1);if(h<.5&&u>.55)pl.mt=wmt;const d=[c[0]-pl.p[0],c[1]-pl.p[1]-h,c[2]-pl.p[2]];pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}
+  for(let s=0;s<n;s++){const old=[...pl.p],ov=[...v];pl.p=add(pl.p,mulS(v,dt/n));let up=-2;for(const h of[.36,.92]){const c=[pl.p[0],pl.p[1]+h,pl.p[2]];const u=wpush(c,.35);if(u>-2){up=Math.max(up,h<.5?u:-1);if(h<.5&&u>.55)pl.mt=wmt;const d=[c[0]-pl.p[0],c[1]-pl.p[1]-h,c[2]-pl.p[2]];pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(h<.5&&u>.76&&was){if(v[1]<0)v[1]=0;const dh=Math.hypot(d[0],d[2]);if(dh>1.4*Math.abs(d[1])*Math.sqrt(1-Math.min(1,u*u))/u+1e-4){const kh=(v[0]*d[0]+v[2]*d[2])/dh;if(kh<0){v[0]-=d[0]/dh*kh;v[2]-=d[2]/dh*kh}}}else if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}
     if(nearT){const iv=TOWN.inverse;for(const h of[.36,.92]){const w=[pl.p[0],pl.p[1]+h,pl.p[2]],c=M4.pt(iv,w),c0=[...c];const u=TOWN.col.push(c,.35);if(u>-2){if(h<.5&&u>.55){up=Math.max(up,u);onT=true;pl.mt=TOWN.col.mt}const d=M4.dir(TOWN.body,sub(c,c0));pl.p=add(pl.p,d);const l=len(d);if(l>1e-5){const N=mulS(d,1/l),k=dot(v,N);if(k<0){v[0]-=N[0]*k;v[1]-=N[1]*k;v[2]-=N[2]*k}}}}}
     // 矮台阶：被挡住时抬脚试一步
     const mvx=ov[0]*dt/n,mvz=ov[2]*dt/n,ml=Math.hypot(mvx,mvz);if(was&&up<.55&&up>-2&&ml>.004&&((pl.p[0]-old[0])*mvx+(pl.p[2]-old[2])*mvz)/ml<ml*.8){
@@ -231,6 +231,8 @@ function stepPlayer(dt){
       const k=(ml+.05)/ml;const q=[old[0]+mvx*k,old[1]+.46,old[2]+mvz*k];if(free(q)){for(let i=0;i<9;i++){const w=[q[0],q[1]-.05,q[2]];if(!free(w))break;q[1]=w[1]}pl.p=q;v[0]=ov[0];v[2]=ov[2];v[1]=0;up=1;if(nearT&&pl.onTown)onT=true}}
     if(up>.55)pl.ground=true;
     const g=Math.max(H(pl.p[0],pl.p[2]),-.15);if(pl.p[1]<=g+.02||(was&&up<=.55&&vy0<=0&&!pl.flying&&pl.p[1]-g<.28)){pl.p[1]=g;if(v[1]<0)v[1]=0;pl.ground=true;pl.mt=-1}}
+  // 下台阶、下坡时贴住地面
+  if(was&&!pl.ground&&vy0<=0&&v[1]<=.01&&!pl.flying&&pl.jumpT<=0){const c=[pl.p[0],pl.p[1]+.06,pl.p[2]],y0=c[1],u=wpush(c,.35);if(u>.76){pl.p[1]+=c[1]-y0-.30;v[1]=0;pl.ground=true;pl.mt=wmt}}
   if(was&&!pl.ground&&vy0<=0&&v[1]<=.01&&!pl.flying&&pl.jumpT<=0){pl.coy=(pl.coy||0)+dt;if(pl.coy<.12)pl.ground=true}else pl.coy=0;
   if(pl.ground&&!was&&vy0<-5){HERO.land=1;landFx(vy0);HERO.fire('land',vy0);if(vy0<-24)HERO.setExpr('confused',1.8)}if(pl.ground)pl.onTown=onT||(pl.onTown&&was&&pl.coy>0&&nearT);
   else if(!TOWN||!nearT||pl.flying||pl.glide||pl.p[1]<TOWN.body[13]-12)pl.onTown=false;
@@ -254,18 +256,20 @@ function useIt(){
   if(!near||HERO.action||!pl.ground)return;const k=near,t=k.town?M4.pt(TOWN.body,[k.lp[0],k.lp[1],k.lp[2]-2]):k.beam;pl.yaw=Math.atan2(t[0]-pl.p[0],t[2]-pl.p[2]);HERO.act('interact',()=>{k.on=true;HERO.setExpr('happy',2.6);Snd.play('chime',{v:.34});const n=INTER.filter(q=>q.on).length;toast(k.name+' 已唤醒　'+n+' / '+INTER.length);HERO.fire('unlock',k)})}
 // ---------- 脚下是什么 ----------
 // 返回 grass dirt stone water wood metal
-function surface(){const m=pl.mt;if(m!=-1&&m!==undefined)return m==1?'grass':m==9?'wood':m==8?'metal':'stone';const h=H(pl.p[0],pl.p[2]);if(ctlAt(pl.p[0],pl.p[2],3)>.45)return'stone';if(h<-.05)return'water';if(h<.95||ctlAt(pl.p[0],pl.p[2],1)>.42)return'dirt';return ctlAt(pl.p[0],pl.p[2],0)>.3?'grass':slope(pl.p[0],pl.p[2],1.5)>.7?'stone':'dirt'}
+function surface(){const m=pl.mt,[x,y,z]=pl.p;if(City.inside(pl.p)&&Math.abs(x)<2.6&&z>-138)return'rug';
+  if(m!=-1&&m!==undefined)return m==9||m==17?'wood':m==8?'metal':m==7?'rug':'stone';
+  const h=H(x,z);if(ctlAt(x,z,3)>.45)return'stone';if(slope(x,z,1.5)>.80)return'stone';if(h<-.05)return'water';if(h<.95||ctlAt(x,z,1)>.42)return'dirt';return ctlAt(x,z,0)>.3?'grass':'dirt'}
 const inFlowers=()=>pl.mt==-1&&ctlAt(pl.p[0],pl.p[2],0)>.72&&brushA(pl.p[0]*.0062+.13,pl.p[2]*.0062+.13)>.56;
-let foot=1;function onStep(r){foot=-foot;const s=surface(),sd=[Math.cos(pl.yaw)*foot*.10,0,-Math.sin(pl.yaw)*foot*.10],p=add(pl.p,sd);Snd.step(s,r,foot);
+let foot=1;function onStep(r,side){foot=side||-foot;const s=surface(),sd=[Math.cos(pl.yaw)*foot*.10,0,-Math.sin(pl.yaw)*foot*.10],p=add(pl.p,sd);Snd.step(s,r,foot);
   if(s=='water'){splash(p,.12+r*.55,pl.v);if(r>.5)puff([p[0],.02,p[2]],.22,1,.1)}else if(s=='dirt'&&r>.4)puff(p,.20,1,.12);
-  if(s=='grass'&&inFlowers()&&r>.3){petalPuff(p,2+Math.round(r*3),pl.v);if(Math.random()<.35)Snd.play('petal',{v:.07})}}
-function landFx(vy){const k=clamp(-vy/22),s=surface();if(s=='water'){splash(pl.p,.6+k*1.6,pl.v);Snd.play('splash',{v:.28+.34*k});puff(pl.p,.5,4,.4)}else{Snd.play('land',{v:.18+.34*k});Snd.step(s,1);puff(pl.p,.42,s=='grass'?3:5,.35);if(s=='grass'&&inFlowers())petalPuff(pl.p,12,pl.v)}}
+  if(s=='grass'&&inFlowers()&&r>.3){petalPuff(p,2+Math.round(r*3),pl.v);if(Math.random()<.35)Snd.play('petal',{v:.03})}}
+function landFx(vy){const k=clamp(-vy/22),s=surface();if(s=='water'){splash(pl.p,.6+k*1.6,pl.v);Snd.play('splash',{v:.28+.34*k});puff(pl.p,.5,4,.4)}else{Snd.play('land',{ft:1,v:.07+.22*k});Snd.step(s,1,1);puff(pl.p,.42,s=='grass'?3:5,.35);if(s=='grass'&&inFlowers())petalPuff(pl.p,12,pl.v)}}
 // 每帧的声音状态：风、张翼、贴水飞、石兽落脚
 let skim=0,wasWing=0,nTree=0,footAge=[];
 function ambience(dt){const play=S.mode=='play',c=play?pl.p:cam.p,sp=play?Math.hypot(...pl.v):0,wing=play?HERO.pose.wing:0,fl=play&&(pl.flying||pl.glide);
   if(S.frame%24==0){let n=0;for(const t of GEO.trees)if(t.k!=2&&Math.abs(t.x-c[0])<20&&Math.abs(t.z-c[2])<20&&Math.abs(t.y-c[1])<14)n++;nTree=clamp(n/9)}
   const lp=pl.onTown&&play?M4.pt(M4.invRigid(TOWN.body),pl.p):null;Snd.tick({t:S.time,h:Math.max(0,c[1]-Math.max(H(c[0],c[2]),0)),sp,wing,trees:nTree,indoor:City.inside(c)||!!lp&&lp[1]<4&&lp[1]>-11&&Math.abs(lp[0])<8.4&&Math.abs(lp[2])<11.5&&(lp[1]<-.5||Math.hypot(lp[0]/.72,lp[2]+1.5)<11)});
-  if(play){if(fl&&!wasWing)Snd.play('cloth',{v:.22});wasWing=fl;
+  if(play){if(fl&&!wasWing)Snd.play('cloth',{v:.10});wasWing=fl;
     if(!pl.ground&&pl.p[1]<1.7&&H(pl.p[0],pl.p[2])<-.2&&sp>10&&(skim-=dt)<=0){skim=.075;splash(pl.p,.28,mulS(pl.v,1.3));if(Math.random()<.34)Snd.play('water',{v:.13,r:1.15})}}
   if(TOWN)TOWN.feet.forEach((f,i)=>{const a=footAge[i];if(a!==undefined&&a<0&&f.age>=0){const d=Math.hypot(f[0]-c[0],f[2]-c[2],(f[1]-c[1])*.6),k=1/(1+(d/34)**2);if(k>.03&&S.mode!='title'){const fw=norm(sub(cam.t,cam.p)),pan=clamp(((f[2]-c[2])*fw[0]-(f[0]-c[0])*fw[2])/(d+12),-1,1);Snd.play('stomp',{v:.55*k,pan});if(f[1]-ANK<.2)Snd.play('splash',{v:.40*k,pan,r:.72,dl:.04})}}footAge[i]=f.age})}
 function camBlocked(p){if(p[1]<H(p[0],p[2])+.35)return true;const q=[...p];if(wpush(q,.28)>-2)return true;if(TOWN&&Math.hypot(p[0]-TOWN.body[12],p[2]-TOWN.body[14])<80&&p[1]>TOWN.body[13]-36){const c=M4.pt(TOWN.inverse,p);if(TOWN.col.push(c,.28)>-2)return true}return false}
@@ -315,6 +319,7 @@ function loop(t){requestAnimationFrame(loop);const ms=t-lt;lt=t;if(document.hidd
 addEventListener('resize',()=>ready&&resize());new ResizeObserver(()=>ready&&resize()).observe(cv);
 addEventListener('pointerdown',()=>Snd.init(),true);addEventListener('touchend',()=>Snd.init(),true);addEventListener('keydown',()=>Snd.init(),true);
 const sndBtn=v=>{Snd.setOn(v);$('bSnd').textContent=v?'声音 开':'声音 关';try{localStorage.setItem('xc-snd',v?1:0)}catch(_){}};$('bSnd').onclick=()=>sndBtn(!Snd.on);{let v=null;try{v=localStorage.getItem('xc-snd')}catch(_){}if(v==='0')sndBtn(false)}
+const FT=['关','很轻','正常'];let ftL=2;const footBtn=v=>{ftL=v;Snd.setFoot(v);$('bFoot').textContent='脚步 '+FT[v];try{localStorage.setItem('xc-foot',v)}catch(_){}};$('bFoot').onclick=()=>footBtn((ftL+2)%3);{let v=null;try{v=localStorage.getItem('xc-foot')}catch(_){}if(v==='0'||v==='1')footBtn(+v)}
 $('go').onclick=()=>{Snd.init();setMode('play');setTimeout(()=>$('tip').classList.add('gone'),14000)};$('bTour').onclick=()=>setMode(S.mode=='tour'?'play':'tour');
 $('bSun').onclick=()=>{S.duskT=S.duskT?0:1;$('bSun').textContent=S.duskT?'黄昏':'晴天'};$('bQ').onclick=()=>setQ({auto:'high',high:'low',low:'auto'}[S.q]);
 $('bHide').onclick=()=>{document.body.classList.add('clean')};$('show').onclick=()=>document.body.classList.remove('clean');

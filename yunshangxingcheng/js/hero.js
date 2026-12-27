@@ -80,7 +80,7 @@ class Hero{
     // 披风布料
     this.cp=[];for(let r=0;r<CR;r++)for(let c=0;c<CW;c++){const L=this.rest(c,r);this.cp.push({L,p:[...L],o:[...L]})}this.cInit=false}
   on(n,f){(this.ev[n]||(this.ev[n]=[])).push(f)}
-  fire(n,d){for(const f of this.ev[n]||[])f(d)}
+  fire(n,d,e){for(const f of this.ev[n]||[])f(d,e)}
   setExpr(e,sec=0){this.expr=EXPR.includes(e)?e:'normal';this.exprT=sec}
   act(n,cb){if(this.action)return false;this.action={n,t:0,cb,fired:false};return true}
   attach(slot,mesh){this.slots[slot]=mesh}
@@ -90,7 +90,7 @@ class Hero{
     return[s*(.05+a*.13+t*(.10+a*.86)),.665+t*(a*.50-.46)-t*t*a*.10+w,-.125-t*(.30-.12*a)-.07*Math.sin(a*Math.PI)*t]}
   // st: {ground,speed,vy,flying,gliding,bank,turn}
   animate(dt,st){this.t+=dt;const t=this.t,q={...POSE0},S=Math.sin,C=Math.cos;this.turn=mix(this.turn,clamp(st.turn||0,-6,6),1-Math.exp(-dt*9));const tr=this.turn;
-    if(st.ground){const sp=st.speed,run=sst(3.0,6.6,sp),mv=sst(.12,1.0,sp);const f0=this.phase;this.phase+=dt*mix(2.9,1.95,run)*sp;const f=this.phase,a=mix(.60,1.12,run)*mv;if(mv>.3&&Math.floor(f/Math.PI)!=Math.floor(f0/Math.PI))this.fire('step',run);
+    if(st.ground){const sp=st.speed,run=sst(3.0,6.6,sp),mv=sst(.12,1.0,sp);const f0=this.phase;this.phase+=dt*mix(2.9,1.95,run)*sp;const f=this.phase,a=mix(.60,1.12,run)*mv;{const c=.95,n=Math.floor((f-c)/Math.PI);if(mv>.3&&n!=Math.floor((f0-c)/Math.PI))this.fire('step',run,n%2==0?1:-1)} // 脚真正触地的相位（实测）
       q.lL=-S(f)*a-.10*run*mv;q.lR=S(f)*a-.10*run*mv;q.kL=(mix(.20,.45,run)+Math.max(0,C(f))*mix(.7,1.45,run))*mv;q.kR=(mix(.20,.45,run)+Math.max(0,-C(f))*mix(.7,1.45,run))*mv;
       q.aLx=S(f)*a*.95+.25*run*mv;q.aRx=-S(f)*a*.95+.25*run*mv;q.eL=mix(-.30,-1.25,run*mv);q.eR=q.eL;q.sp=mix(.04,.36,run)*mv;q.sy=S(f)*.20*mv;q.hp=-q.sp*.78;q.hr=S(f)*.045*mv;q.y=(Math.abs(C(f))*.085-.035)*mv*mix(.45,1,run);q.aLz=mix(.24,.38,mv);q.aRz=q.aLz;
       // 转向：身体往里倒，头先看过去；原地转身时小碎步

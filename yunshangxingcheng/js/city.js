@@ -161,7 +161,7 @@ const City=(()=>{
     // 会开的双扇大门
     const d=new Mesh();d.set([.44,.27,.16],9);for(let i=0;i<4;i++)d.box(.45+i*.9,0,0,.88,9.6,.34);d.set(IRN,8);for(const h of[1.2,4.4,7.6])d.box(1.8,h,0,3.6,.34,.46);d.set(GOLD,8);d.push(M4.t(3.1,3.6,.3),M4.rx(Math.PI/2));ringSolid(d,.3,.06);d.pop();for(const h of[1.35,4.55,7.75])for(let i=0;i<4;i++)d.ball(.45+i*.9,h,.24,.09);doorM=d.build();const c=new Mesh();c.box(0,0,0,7.4,10,.5);doorC=new Collider([c])}
   const nearDoor=()=>S.mode=='play'&&Math.hypot(pl.p[0],pl.p[2]-DZ)<11&&Math.abs(pl.p[1]-CT.hy)<8;
-  function update(dt){const o=nearDoor()?1:0,p=open;open=clamp(open+(o?1:-1)*dt/1.3);if((p==0&&open>0)||(p==1&&open<1)){Snd.play('wood',{v:.45,r:.42});Snd.play('land',{v:.25,r:.7})}}
+  function update(dt){const o=nearDoor()?1:0,p=open;open=clamp(open+(o?1:-1)*dt/1.3);if((p==0&&open>0)||(p==1&&open<1)){Snd.play('wood',{v:.26,r:.42});Snd.play('land',{v:.12,r:.7})}}
   function push(p,r){if(open>.55||Math.abs(p[0])>5||Math.abs(p[2]-DZ)>2||Math.abs(p[1]-CT.hy)>12)return-2;const q=[p[0],p[1]-CT.hy,p[2]-DZ],u=doorC.push(q,r);if(u>-2){p[0]=q[0];p[1]=q[1]+CT.hy;p[2]=q[2]+DZ}return u}
   const dB=new Float32Array(32*16);function draw(prog,P,o){if(!sphIn(P,0,CT.hy+5,DZ,9))return;const e=open*open*(3-2*open);for(const s of[-1,1]){dB.set(M4.chain(M4.t(-s*3.62,CT.hy,DZ),M4.ry(s>0?e*1.62:Math.PI-e*1.62)),0);skin(prog,dB,doorM,o)}}
   const inside=p=>Math.abs(p[0]-ROOM.c[0])<ROOM.h[0]&&Math.abs(p[1]-ROOM.c[1])<ROOM.h[1]+.6&&Math.abs(p[2]-ROOM.c[2])<ROOM.h[2];

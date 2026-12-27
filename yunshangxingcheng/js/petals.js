@@ -17,7 +17,7 @@ function petalUpdate(dt,hero,vel,time,wingK){
     if(L.length&&Math.random()<dt*1.5*w){const p=L[Math.random()*L.length|0];if(!p.air&&Math.hypot(p.x-hero[0],p.z-hero[2])>3){const a=Math.random()*TAU,r=Math.random()*3.4*t.s;p.x=t.x+Math.cos(a)*r;p.z=t.z+Math.sin(a)*r;p.y=t.y+(4.2+Math.random()*1.2)*t.s;p.vx=p.vz=0;p.vy=-.3;p.air=true;p.sp=2+Math.random()*3;p.t=0}}
     for(const p of L){if(p.air){air(p);const g=petalGround(p.x,p.z)+p.l;if(p.y<=g){p.y=g;p.air=false;p.tilt=(Math.random()-.5)*.5}}
       else if(sp>.7||wingK>.5){const dx=p.x-hero[0],dz=p.z-hero[2],d2=dx*dx+dz*dz,dy=Math.abs(p.y-hero[1]);if(d2<kr*kr&&dy<.7+sp*.09){const d=Math.sqrt(d2)||.01,k=(1-d/kr)*.7+.4;p.vx=dx/d*(.6+sp*.20)*k+vel[0]*.30*k;p.vz=dz/d*(.6+sp*.20)*k+vel[2]*.30*k;p.vy=(1.0+Math.random()*1.5+sp*.10)*k;p.sp=3+Math.random()*6;p.air=true;p.t=0;p.y+=.03;kicked++}}}}
-  PET.rust-=dt;if(kicked>1&&PET.rust<=0){Snd.play('petal',{v:clamp(.10+kicked*.016,.1,.30)});PET.rust=.24}
+  PET.rust-=dt;if(kicked>1&&PET.rust<=0){Snd.play('petal',{v:clamp(.04+kicked*.006,.04,.11)});PET.rust=.24}
   PET.fly=PET.fly.filter(p=>{air(p);const g=petalGround(p.x,p.z);if(p.y<g)p.y=g;return p.t<p.life});
   PET.drops=PET.drops.filter(p=>{p.t+=dt;p.vy-=9.8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;return p.y>-.02&&p.t<1.6});
   for(const r of PET.rip)if(r[2]>=0&&(r[2]+=dt)>2.6)r[2]=-1;
