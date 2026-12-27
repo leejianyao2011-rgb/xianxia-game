@@ -380,7 +380,6 @@ function buildTown(){
   return {m,col:new Collider([body,ghost]),trees,smoke,mills,farCount:end*3};
 }
 // 进出港各 6 秒平缓加减速。时钟模 330 秒，停靠期间身体和四足都固定在世界坐标。
-const lerpAng=(a,b,t)=>{let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return a+d*t};
 const VOYAGE=PATH.T-PATH.stop, STEP=VOYAGE/40,DUTY=.77,OFF=[.25,.75,0,.5];
 function voyageTime(t){
   const c=Math.floor(t/PATH.T),u=t-c*PATH.T-PATH.stop,r=6;
