@@ -89,10 +89,9 @@ class Mesh{
     const k=pts.map(p=>uvf?this.v(p,n,...uvf(p)):this.v(p,n,dot(p,t),Math.abs(n[1])>.8?dot(p,b):p[1]));for(let i=1;i<k.length-1;i++)this.tri(k[0],k[i],k[i+1])}
   // 倒角方块，(x,y,z) 为底面中心
   box(x,y,z,sx,sy,sz,bv=0){const a=sx/2,c=sz/2,h=sy;
-    if(!bv){const P=(i,j,k)=>[x+i*a,y+(j>0?h:0),z+k*c];
-      this.poly([P(-1,1,1),P(1,1,1),P(1,1,-1),P(-1,1,-1)]);this.poly([P(-1,-1,-1),P(1,-1,-1),P(1,-1,1),P(-1,-1,1)]);
-      this.poly([P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1)]);this.poly([P(1,-1,-1),P(-1,-1,-1),P(-1,1,-1),P(1,1,-1)]);
-      this.poly([P(1,-1,1),P(1,-1,-1),P(1,1,-1),P(1,1,1)]);this.poly([P(-1,-1,-1),P(-1,-1,1),P(-1,1,1),P(-1,1,-1)]);return}
+    if(!bv){const k=this.skip||0,P=(i,j,k)=>[x+i*a,y+(j>0?h:0),z+k*c];let f;if(this.mat==9&&Math.max(sx,sz)>sy){const o=(x*3.7+z*5.1+y*2.3)%7;f=sx>=sz?p=>[p[1]+p[2]+o,p[0]]:p=>[p[1]+p[0]+o,p[2]]}
+      const q=[[P(-1,1,1),P(1,1,1),P(1,1,-1),P(-1,1,-1)],[P(-1,-1,-1),P(1,-1,-1),P(1,-1,1),P(-1,-1,1)],[P(-1,-1,1),P(1,-1,1),P(1,1,1),P(-1,1,1)],[P(1,-1,-1),P(-1,-1,-1),P(-1,1,-1),P(1,1,-1)],[P(1,-1,1),P(1,-1,-1),P(1,1,-1),P(1,1,1)],[P(-1,-1,-1),P(-1,-1,1),P(-1,1,1),P(-1,1,-1)]];
+      for(let e=0;e<6;e++)if(!(k>>e&1))this.poly(q[e],f);return}
     const b=Math.min(bv,a*.9,c*.9,h*.45);
     const P=(ax,i,j,k)=>[x+i*(ax==0?a:a-b),y+h/2+j*(ax==1?h/2:h/2-b),z+k*(ax==2?c:c-b)];
     for(const s of[-1,1]){const f=q=>this.poly(s>0?q:q.reverse());
@@ -104,8 +103,8 @@ class Mesh{
       for(const r of[-1,1])out([P(0,s,t,r),P(1,s,t,r),P(2,s,t,r)])}
     this.solid=sv}
   // 旋转体：剖面 [[半径,高度,可选颜色]]，flat 表示硬棱
-  lathe(pr,seg=16,o={}){const a0=o.a0||0,a1=o.a1??TAU,sx=o.sx||1,sz=o.sz||1,R=o.r||1;
-    const ring=(q,nr,ny)=>{const k=[];for(let i=0;i<=seg;i++){const a=a0+(a1-a0)*i/seg,c=Math.cos(a),s=Math.sin(a);k.push(this.v([c*q[0]*sx,q[1],s*q[0]*sz],[c*nr/sx,ny,s*nr/sz],a*Math.max(R,Math.abs(q[0])),q[1],q[2]))}return k};
+  lathe(pr,seg=16,o={}){const a0=o.a0||0,a1=o.a1??TAU,sx=o.sx||1,sz=o.sz||1,big=this.mat==4||this.mat==13,R=big?Math.max(...pr.map(q=>q[0]))*(this.mat==4?1:.92):o.r||1;
+    const ring=(q,nr,ny)=>{const k=[];for(let i=0;i<=seg;i++){const a=a0+(a1-a0)*i/seg,c=Math.cos(a),s=Math.sin(a);k.push(this.v([c*q[0]*sx,q[1],s*q[0]*sz],[c*nr/sx,ny,s*nr/sz],a*(big?R:Math.max(R,Math.abs(q[0]))),q[1],q[2]))}return k};
     const segN=j=>{const d=[pr[j+1][0]-pr[j][0],pr[j+1][1]-pr[j][1]],l=Math.hypot(...d)||1;return[d[1]/l,-d[0]/l]};
     let prev=null;
     for(let j=0;j<pr.length-1;j++){const n=segN(j);let a=n,b=n;
@@ -153,7 +152,7 @@ class Mesh{
       for(let k=0;k<4;k++)u[o+16+k]=clamp(this.c[i*4+k])*255;f[i*8+5]=this.uv[i*2];f[i*8+6]=this.uv[i*2+1];
       u[o+28]=this.b[i*3];u[o+29]=this.b[i*3+1];u[o+30]=this.b[i*3+2]*255}
     const cells=new Map(),I=this.i,P=this.p;
-    for(let t=0;t<I.length;t+=3){const a=I[t]*3,x=P[a],z=P[a+2],dt=this.hit[t/3]>>1,k=cell?(Math.floor(x/cell)*1000+Math.floor(z/cell))*2+dt:0;let c=cells.get(k);if(!c)cells.set(k,c={d:dt,i:[],lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9]});
+    for(let t=0;t<I.length;t+=3){const a=I[t]*3,x=P[a],z=P[a+2],dt=this.hit[t/3]>>1,g=dt?cell*.36:cell,k=cell?(Math.floor(x/g)*1000+Math.floor(z/g))*2+dt:0;let c=cells.get(k);if(!c)cells.set(k,c={d:dt,i:[],lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9]});
       for(let j=0;j<3;j++){const v=I[t+j];c.i.push(v);for(let q=0;q<3;q++){const w=P[v*3+q];if(w<c.lo[q])c.lo[q]=w;if(w>c.hi[q])c.hi[q]=w}}}
     const idx=new Uint32Array(I.length);let o=0;const parts=[];for(const c of[...cells.values()].sort((a,b)=>a.d-b.d)){idx.set(c.i,o);parts.push({o:o*4,n:c.i.length,d:c.d,lo:c.lo,hi:c.hi});o+=c.i.length}
     const vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);meshAttribs();

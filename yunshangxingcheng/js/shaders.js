@@ -89,6 +89,21 @@ vec3 grassCol(vec2 p,float b1,float b2){
   return c*(.95+.11*b1);
 }
 `;
+// 近景细节：石块、瓦片、裂纹。px 是一个像素约合多少米，远了自动淡掉，不闪
+const G_DET=`
+float hs(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+vec2 hs2(vec2 p){float a=hs(p+.37);return vec2(a,hs(p.yx+a*9.1+5.3));}
+vec3 bump(vec3 P,vec3 n,float h){vec3 dx=dFdx(P),dy=dFdy(P);float a=dFdx(h),b=dFdy(h);vec3 r1=cross(dy,n),r2=cross(n,dx);float d=dot(dx,r1);vec3 g=(a*r1+b*r2)*sign(d);float l=length(g),m=abs(d)*1.2;if(l>m)g*=m/l;return normalize(max(abs(d),1e-9)*n-g);}
+// 错缝砌石：x 到边的距离(米) y 编号 z 石块内高度(米) w 离顶(米)
+vec4 brick(vec2 u,vec2 b){float r=floor(u.y/b.y),fy=u.y/b.y-r;float x=u.x/b.x+hs(vec2(r,3.7))*7.;float i=floor(x),f=x-i;
+  float a=(hs(vec2(i,r))-.5)*.5,c=1.+(hs(vec2(i+1.,r))-.5)*.5;
+  if(f<a){c=a;i-=1.;a=-1.+(hs(vec2(i,r))-.5)*.5;}else if(f>c){i+=1.;a=c;c=2.+(hs(vec2(i+1.,r))-.5)*.5;}
+  vec2 e=vec2(min(f-a,c-f)*b.x,min(fy,1.-fy)*b.y);float q=.10;float d=e.x<q&&e.y<q?q-length(q-e):min(e.x,e.y);
+  return vec4(d,hs(vec2(i*1.7+.5,r*2.3+.9)),fy*b.y,(1.-fy)*b.y);}
+// 不规则块：x 到缝的距离 y 编号 zw 指向块心
+vec4 cellv(vec2 q){vec2 ic=floor(q),f=q-ic;float d1=9.,d2=9.,id=0.;vec2 to=vec2(0);for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(i,j),w=ic+c,r=c+.5+(hs2(w)-.5)*.74-f;float e=dot(r,r);if(e<d1){d2=d1;d1=e;id=hs(w+.71);to=r;}else if(e<d2)d2=e;}return vec4(sqrt(d2)-sqrt(d1),id,to);}
+float cov(float w,float px,float d){return (1.-smoothstep(max(w-px,0.),w+px,d))*min(1.,w*1.8/px);}
+`;
 const VS_STATIC=G_COMMON+`
 layout(location=0) in vec3 aP;layout(location=1) in vec4 aN;layout(location=2) in vec4 aC;layout(location=3) in vec2 aUV;layout(location=4) in vec4 aB;
 #ifdef SKIN
@@ -107,7 +122,7 @@ void main(){
   gl_Position=uVP*vec4(P,1);
 }`;
 const FS_DEPTH=`void main(){}`;
-const FS_STATIC=G_COMMON+G_LIGHT+`
+const FS_STATIC=G_COMMON+G_LIGHT+G_DET+`
 in vec3 P;in vec3 N;in vec4 C;in vec2 U;flat in int M;out vec4 o;
 vec4 tri(vec3 p,vec3 n,float s){vec3 a=abs(n);return a.y>a.x&&a.y>a.z?texture(uBrush,p.xz*s):a.x>a.z?texture(uBrush,p.zy*s):texture(uBrush,p.xy*s);}
 void main(){
@@ -115,6 +130,7 @@ void main(){
   if(P.y<-.05)discard;
 #endif
   vec3 n=normalize(N);vec3 base=C.rgb;float ao=C.a;vec3 v=normalize(uCam-P);
+  float ds=length(uCam-P),px=ds*.00105+.0004;vec3 ng=n;
   vec4 t1=tri(P,n,.055),t2=tri(P,n,.015);float br=t1.r*.35+t2.r*.65;float soft=0.;
   if(M==0){ // 石材：大块笔触、石缝、雨痕、苔藓
     vec4 k=texture(uBrush,U*.125);
@@ -124,21 +140,32 @@ void main(){
     base=mix(base,base*vec3(1.02,.94,.82),smoothstep(.40,.75,t2.a)*.7);
     base=mix(base,base*vec3(.86,.97,.95),smoothstep(.55,.25,t2.a)*.6);
     float drip=texture(uBrush,vec2(U.x*.11,U.y*.014)).g;base*=1.-wall*.12*smoothstep(.48,.78,drip);
-    base*=1.-line*.28*smoothstep(190.,30.,length(uCam-P));
+    {float l2=1.-smoothstep(.008,.035,px);vec4 f=tri(P,n,.62);base*=mix(1.,.86+.26*f.g,l2);base*=1.-.34*smoothstep(.70,.77,f.a+(f.r-.5)*.2)*l2;base*=1.-.40*(1.-smoothstep(.003,.008+px*.5,abs(tri(P,n,.23).a-.5)))*l2*step(.5,t2.g);n=mix(n,bump(P,n,f.r*.022),l2*.8);}
     float mo=smoothstep(.62,.9,n.y+(t2.a-.5)*1.3+(t1.g-.5)*.5)*step(.35,n.y);
     base=mix(base,mix(vec3(.46,.68,.27),vec3(.66,.79,.34),t1.r),mo*C.a*step(.995,C.a));
-  }else if(M==1){ // 岩石：切面、裂纹、顶上长草
-    vec4 k=tri(P*vec3(1,.45,1),n,.026);
-    base*=.90+.22*br;
-    base=mix(base,base*vec3(1.10,.95,.80),smoothstep(.35,.8,t2.a)*.8);
-    base=mix(base,base*vec3(.84,1.0,.86),smoothstep(.55,.2,t2.a)*.7);
-    base*=1.-.12*smoothstep(.55,.80,k.r);
-    float g=smoothstep(.55,.72,n.y+(t1.r-.5)*.45+(t2.a-.5)*.4+(texture(uBrush,P.xz*.21+P.y*.13).r-.5)*.55);
-    base=mix(base,mix(vec3(.38,.65,.25),vec3(.68,.80,.30),smoothstep(.3,.7,t2.a+(t1.r-.5)*.4)),g);
+  }else if(M==1){ // 岩石：凿面、裂缝、层理、地衣，顶上长草
+    vec3 a=abs(n);vec2 q=a.y>a.x&&a.y>a.z?P.xz:a.x>a.z?P.zy:P.xy;q+=(t1.rg-.5)*.55;float flatf=smoothstep(.6,.85,n.y);
+    float l1=1.-smoothstep(.10,.34,px),l2=1.-smoothstep(.014,.055,px);
+    vec4 k=tri(P*vec3(1,.45,1),n,.026),v1=cellv(q*vec2(.30,.40)),v2=l2>0.?cellv(q*vec2(1.05,1.35)+v1.y*17.):vec4(1,.5,0,0);
+    base*=.90+.22*br;base=mix(base,base*vec3(1.10,.95,.80),smoothstep(.35,.8,t2.a)*.8);base=mix(base,base*vec3(.84,1.0,.86),smoothstep(.55,.2,t2.a)*.55);
+    base*=mix(1.,.84+.30*v1.y,l1)*mix(1.,.90+.20*v2.y,l2);
+    vec3 j1=vec3(hs2(vec2(v1.y*91.,3.)),fract(v1.y*7.7))-.5,j2=vec3(hs2(vec2(v2.y*83.,7.)),fract(v2.y*5.3))-.5;n=normalize(n+j1*.95*l1+j2*.55*l2);
+    float e1=v1.x*2.8,e2=v2.x*.85;base+=base*.20*(smoothstep(.16,.07,e1)*l1+.6*smoothstep(.07,.03,e2)*l2)*step(.0,n.y+.3);
+    base=mix(base,base*vec3(.44,.40,.40),clamp(cov(.030,px,e1)*l1*.85+cov(.010,px,e2)*l2*.62,0.,1.));
+    float st=P.y*.95+t2.a*3.+t1.r*.5,sl=abs(fract(st)-.5);base*=1.-(1.-flatf)*l1*.20*smoothstep(.055,.0,sl)*smoothstep(.42,.62,k.a);
+    base*=1.-.12*smoothstep(.55,.80,k.r);base*=mix(1.,.90+.2*texture(uBrush,q*.55).g,l2);
+    float li=smoothstep(.70,.74,texture(uBrush,q*.31+.2).a+(t1.g-.5)*.10)*l2;base=mix(base,mix(vec3(.80,.82,.62),vec3(.92,.80,.46),step(.6,v1.y)),li*.55);
+    float gm=ng.y+(t1.r-.5)*.45+(t2.a-.5)*.4+(texture(uBrush,P.xz*.21+P.y*.13).r-.5)*.55+(texture(uBrush,q*.8).g-.5)*.30*l2-smoothstep(.10,.0,e2)*.10*l2;float g=smoothstep(.60,.67,gm);
+    base*=1.-.34*smoothstep(.46,.60,gm)*(1.-g)*l1;n=normalize(mix(n,ng,g*.7));
+    base=mix(base,mix(vec3(.34,.60,.24),vec3(.68,.80,.30),smoothstep(.3,.7,t2.a+(t1.r-.5)*.4))*(.84+.32*texture(uBrush,P.xz*.75).g),g);
   }else if(M==3){float f=.88+.12*sin(uTime*2.1+P.x*3.+P.y);o=vec4(fog(base*(1.05+.35*uDusk)*f,P),1);return;
-  }else if(M==4){ // 瓦片
-    float r=fract(U.y*1.9);float s=fract(U.x*1.5+floor(U.y*1.9)*.5);
-    base*=.84+.3*br;base*=1.-.34*smoothstep(.72,1.,r)-.16*smoothstep(.40,.5,abs(s-.5));
+  }else if(M==4){ // 圆头瓦：一片压一片，每片颜色不同
+    vec2 u=vec2(U.x/.36,U.y/.42);float rw=floor(u.y),fy=u.y-rw,x=u.x+.5*mod(rw,2.),fx=fract(x);if(fy<.42*(2.*fx-1.)*(2.*fx-1.)){rw-=1.;fy+=1.;x=u.x+.5*mod(rw,2.);fx=fract(x);}
+    float id=hs(vec2(floor(x),rw)+.3),lf=1.-smoothstep(.05,.20,px),l2=1.-smoothstep(.012,.05,px),dB=fy-.42*(2.*fx-1.)*(2.*fx-1.),o2=2.*fract(x+.5)-1.,dT=1.+.42*o2*o2-fy,dS=min(fx,1.-fx);
+    base*=.86+.26*br;base*=mix(1.,.80+.36*id,mix(.25,1.,lf));base=mix(base,base*vec3(.70,.66,.70),step(.92,id)*lf);base=mix(base,base*vec3(1.16,1.18,.92),step(id,.07)*lf);
+    base*=1.-.40*smoothstep(.50,.0,dT)*lf;base+=base*vec3(.34,.30,.24)*smoothstep(.10,.16,dB)*smoothstep(.36,.18,dB)*l2;base*=mix(1.,.92+.16*texture(uBrush,U*vec2(.9,.35)).g,l2);
+    float ln=max(cov(.05,px*2.6,dB),cov(.035,px*2.6,dS)*.7);base=mix(base,base*vec3(.40,.34,.36),ln*lf*.85);n=normalize(n+normalize(vec3(dFdx(P)*dFdx(U.x)+dFdy(P)*dFdy(U.x))+1e-6)*(fx-.5)*.55*l2);
+    float ms=smoothstep(.60,.72,t2.a+(id-.5)*.22+(t1.r-.5)*.2)*step(C.b,C.r);base=mix(base,vec3(.50,.58,.28)*(.8+.4*t1.g),ms*.42*(.4+.6*lf));
   }else if(M==5){ // 远山：朝上的面积雪，陡面露岩
     vec4 a=tri(P,n,.0010),b=tri(P,n,.0030);
     float snow=smoothstep(.34,.50,n.y+(b.r-.5)*.30+(a.r-.5)*.22+smoothstep(250.,900.,P.y)*.25-smoothstep(330.,90.,P.y)*.9);
@@ -152,6 +179,9 @@ void main(){
   }else if(M==6){soft=.35;br=.5;
     float rim=pow(1.-max(dot(n,v),0.),3.);base+=vec3(.16,.08,.05)*rim;
   }else if(M==7){soft=.12;br=mix(.5,texture(uBrush,U*.9).r,.35);base*=.95+.1*br;
+#ifndef SKIN
+    if(px<.02){float wv=1.-smoothstep(.004,.02,px);base*=1.-wv*.05*(step(.5,fract(U.x*46.))+step(.5,fract(U.y*46.)));base*=1.-wv*.10*smoothstep(.55,.8,texture(uBrush,vec2(U.x*.34,U.y*.05)).g);}
+#endif
     float rim=pow(1.-max(dot(n,v),0.),3.);base+=base*.22*rim;
   }else if(M==8){br=texture(uBrush,U*.06).r;base*=.82+.32*br;
     base=mix(base,base*vec3(1.2,.86,.68),smoothstep(.54,.72,texture(uBrush,U*.021).a)*.7);
@@ -169,7 +199,7 @@ void main(){
   }else if(M==11){ // 远古机械石：石缝、刻纹、青蓝能量
     vec4 k=texture(uBrush,U*.115+.31);float wall=1.-smoothstep(.6,.85,n.y);
     base*=.90+.20*br;base=mix(base,base*vec3(1.05,.95,.82),smoothstep(.42,.75,t2.a)*.7);base=mix(base,base*vec3(.82,.96,.94),smoothstep(.55,.25,t2.a)*.7);
-    float ds=length(uCam-P),lf=smoothstep(230.,40.,ds);base*=1.-k.b*.24*lf;base*=1.-wall*.12*smoothstep(.48,.78,texture(uBrush,vec2(U.x*.10,U.y*.013)).g);
+    float lf=smoothstep(230.,40.,ds);base*=1.-k.b*.24*lf;base*=1.-wall*.12*smoothstep(.48,.78,texture(uBrush,vec2(U.x*.10,U.y*.013)).g);
     vec2 g=U*.62,ic=floor(g),f=fract(g)-.5;float h=fract(sin(dot(ic,vec2(127.1,311.7)))*43758.5),h2=fract(h*57.3);float ln=9.;
     float R0=step(.5,fract(sin(dot(vec2(ic.x,ic.y),vec2(269.5,183.3)))*43758.5)),R1=step(.5,fract(sin(dot(vec2(ic.x-1.,ic.y),vec2(269.5,183.3)))*43758.5)),T0=step(.5,fract(sin(dot(vec2(ic.x,ic.y),vec2(113.5,271.9)))*43758.5)),T1=step(.5,fract(sin(dot(vec2(ic.x,ic.y-1.),vec2(113.5,271.9)))*43758.5));
     if(R0>.5&&f.x>0.)ln=min(ln,abs(f.y));if(R1>.5&&f.x<0.)ln=min(ln,abs(f.y));if(T0>.5&&f.y>0.)ln=min(ln,abs(f.x));if(T1>.5&&f.y<0.)ln=min(ln,abs(f.x));
@@ -179,15 +209,38 @@ void main(){
     float mo=smoothstep(.55,.85,n.y+(t2.a-.5)*1.4+(t1.r-.5)*.4)*step(.30,n.y)+smoothstep(.66,.78,t2.a+(t1.r-.5)*.25)*wall*.55;mo*=step(C.b,C.r);
     base=mix(base,mix(vec3(.36,.56,.25),vec3(.62,.76,.33),t1.r),clamp(mo,0.,1.)*.92);gl*=1.-clamp(mo,0.,1.);
     vec3 cc=paint(base,n,P,ao,br,.06);cc=mix(cc,base*vec3(.86,.90,.92),.16);if(C.b>C.r)cc=cc*vec3(.94,.97,1.)+vec3(.01,.035,.045);cc=mix(cc,vec3(.45,.97,1.),gl*.85);o=vec4(fog(cc,P),1);return;
-  }else if(M==13){ // 砌石墙：清楚的石块和墨线
-    vec4 k=texture(uBrush,U*.21);float ds=length(uCam-P),lf=smoothstep(240.,35.,ds);
-    base*=.90+.20*br;base=mix(base,base*vec3(1.05,.96,.82),smoothstep(.42,.75,t2.a)*.6);base=mix(base,base*vec3(.86,.94,.96),smoothstep(.55,.25,t2.a)*.6);
-    base*=1.-.10*step(.52,texture(uBrush,floor(U*vec2(1.1,2.2))*.137).r)*lf;
-    base*=1.-smoothstep(.25,.8,k.b)*.46*lf;float mo=smoothstep(.70,.95,n.y+(t2.a-.5)*1.2)*step(.35,n.y);base=mix(base,vec3(.62,.68,.40),mo*.22);
-  }else if(M==14){ // 石板地
-    vec4 k=texture(uBrush,U.yx*.16);base*=.88+.2*br;base*=1.-smoothstep(.25,.8,k.b)*.40;
-  }else if(M==9){br=texture(uBrush,U.yx*vec2(.10,.5)).g;base*=.80+.38*br;base*=1.-.3*smoothstep(.90,.97,fract(U.x*1.1));
-  }else base*=.9+.2*br;
+  }else if(M==13||M==14){ // 13 砌石墙 14 石板地
+    bool big=C.r>.92;vec2 u=abs(n.y)>.75?P.xz:U;vec2 bs=M==14?vec2(1.45,.95):big?vec2(1.35,.88):vec2(.92,.48);if(M==14)u=U.yx;
+    u+=(texture(uBrush,u*.19).rg-.5)*.08;vec4 k=brick(u,bs);float lf=1.-smoothstep(.045,.24,px),l2=1.-smoothstep(.009,.036,px),id2=fract(k.y*37.7),id3=fract(k.y*91.3);
+    vec4 f=texture(uBrush,u*.62+k.y*3.);base*=.90+.20*br;base=mix(base,base*vec3(1.05,.96,.82),smoothstep(.42,.75,t2.a)*.6);base=mix(base,base*vec3(.86,.94,.96),smoothstep(.55,.25,t2.a)*.6);
+    float tv=M==14?.5:big?.45:1.;base*=mix(1.,1.+(k.y-.5)*.25*tv,mix(.35,1.,lf));base=mix(base,base*vec3(.84,.90,.96),step(.84,id2)*lf*tv);base=mix(base,base*vec3(1.02,.94,.84),step(id2,.15)*lf*tv);
+    base*=mix(1.,.90+.20*f.g,l2);float hv=smoothstep(.0,.075,k.x);n=mix(n,bump(P,n,hv*.045+f.r*.020),l2*.85);
+    if(M==13&&abs(ng.y)<.75){base+=base*.20*smoothstep(.10,.045,k.w)*smoothstep(.015,.04,k.x)*lf;base*=1.-.18*smoothstep(.12,.03,k.z)*lf;}else base+=base*.10*smoothstep(.09,.05,k.x)*smoothstep(.02,.045,k.x)*l2;
+    float cr=abs(texture(uBrush,u*.27+k.y*5.).a-.5);base*=1.-.46*step(id3,.26)*(1.-smoothstep(.004,.010+px*.6,cr))*l2;
+    base*=1.-.32*smoothstep(.70,.76,f.a+(f.r-.5)*.2)*l2*step(.55,id3);
+    float jn=cov(.020,px,k.x)*lf;base=mix(base,base*vec3(.42,.37,.34),jn*.84);
+    float low=smoothstep(.96,.68,C.a),mo=smoothstep(.62,.74,t2.a*.55+t1.r*.25+low*.42+(1.-smoothstep(0.,.12,k.x))*.16*lf+(f.g-.5)*.22+max(ng.y,0.)*.12);vec3 rr=abs(P-uRoomC)-uRoomH;if(max(rr.x,max(rr.y,rr.z))<.6)mo=0.;
+    base=mix(base,mix(vec3(.36,.52,.24),vec3(.62,.70,.32),f.r),mo*.72);
+  }else if(M==15){ // 灰泥墙：刷痕、裂纹、水渍，剥落处露出红砖
+    vec2 u=U+(texture(uBrush,U*.21).rg-.5)*.10;float l2=1.-smoothstep(.010,.05,px),lf=1.-smoothstep(.04,.2,px);vec4 a=texture(uBrush,U*.085+C.rg*3.),b=texture(uBrush,U*.43);
+    base*=.93+.13*br;base*=mix(1.,.93+.14*b.r,l2);base=mix(base,base*vec3(1.03,.94,.80),smoothstep(.45,.75,a.r)*.7);
+    float dr=texture(uBrush,vec2(U.x*.23,U.y*.022)).g;base*=1.-.13*smoothstep(.52,.80,dr)*lf;base=mix(base,base*vec3(.80,.86,.74),smoothstep(.95,.70,C.a)*.6);
+    float pe=a.a+(b.a-.5)*.13,ex=smoothstep(.735,.742,pe)*lf;if(ex>0.){vec4 k=brick(u,vec2(.34,.13));vec3 bk=mix(vec3(.70,.38,.27),vec3(.84,.54,.38),k.y)*(.88+.2*b.g);bk=mix(bk,vec3(.80,.74,.62),cov(.014,px,k.x));bk*=1.-.35*smoothstep(.765,.742,pe);base=mix(base,bk,ex);}
+    base*=1.-.52*smoothstep(.010+px*.25,.0,abs(pe-.737))*lf;
+    float cr=abs(texture(uBrush,U*.13+.41).a-.5)+max(0.,.52-texture(uBrush,U*.05+.7).a)*.5;base*=1.-.36*(1.-smoothstep(.002,.006+px*.4,cr))*l2;n=mix(n,bump(P,n,b.r*.018),l2*.5);
+  }else if(M==16){ // 花格玻璃：铅条菱格，每格反光不同；亮灯的窗会发光
+    float lit=step(.6,C.r),lf=1.-smoothstep(.012,.05,px);vec2 q=vec2(U.x+U.y*.62,U.x-U.y*.62)*4.4,ic=floor(q),f=abs(fract(q)-.5);float id=hs(ic+.4),e=(.5-max(f.x,f.y))/4.4;
+    float sk=smoothstep(.35,.65,texture(uBrush,U*.11+P.xz*.013).a+(id-.5)*.22);vec3 g=mix(mix(base*(.86+.5*id*lf),vec3(.50,.68,.80),sk*.50),base*(.84+.30*id*lf)+vec3(.10,.05,-.02)*sk,lit);
+    float cu=smoothstep(.02,-.02,abs(U.x)*-1.+.26+.05*sin(U.y*7.))*step(.0,U.y);g=mix(g,mix(vec3(.72,.68,.62),vec3(1.,.90,.62),lit)*(.86+.14*sin(U.x*70.)),cu*.42*lf);
+    g=mix(g,vec3(.13,.12,.14)+lit*vec3(.22,.12,.02),cov(.010,px,e)*lf*.92);o=vec4(fog(mix(g*mix(uShCol*1.06,uSunCol,.32),g*(1.02+.35*uDusk),lit),P),1);return;
+  }else if(M==17){ // 百叶窗板
+    float lf=1.-smoothstep(.014,.05,px),fy=fract(U.y*8.5);base*=.88+.24*texture(uBrush,U.yx*vec2(.2,.9)).g;base*=1.-lf*(.42*smoothstep(.30,.02,fy)-.14*smoothstep(.72,.95,fy));base*=1.-.25*step(.8,hs(vec2(floor(U.y*8.5),C.r*9.)))*lf;
+  }else if(M==9){ // 木头：U.y 顺着木纹。年轮纹、节疤、板缝、磨白的棱
+    float l2=1.-smoothstep(.006,.026,px),lf=1.-smoothstep(.03,.12,px);float bd=floor(U.x*2.6+.5),bx=abs(fract(U.x*2.6+.5)-.5)/2.6;br=texture(uBrush,vec2(U.y*.10,U.x*.5)+bd*.17).g;base*=.80+.38*br;base*=1.+(hs(vec2(bd,4.))-.5)*.20*lf;
+    vec2 kc=vec2(U.x*2.6+.5-bd-.5,U.y*.9+bd*.37),ki=vec2(bd,floor(kc.y));vec2 kp=vec2(kc.x*.38,(fract(kc.y)-.2-.6*hs(ki))*1.1);float kd=length(kp*vec2(1.,.62)),kn=step(.62,hs(ki+3.3));
+    float g=sin((U.x*95.+texture(uBrush,vec2(U.y*.07,U.x*.4)).a*22.+kn*3./(kd*9.+.35)));base*=1.-.20*smoothstep(.45,.95,g)*l2;base=mix(base,base*vec3(.46,.40,.38),kn*smoothstep(.055,.030,kd)*l2);base*=1.-.32*kn*smoothstep(.012,.0,abs(kd-.062))*l2;
+    base=mix(base,base*.42,cov(.007,px,.1923-bx)*lf*.75);base*=1.+.16*smoothstep(.035,.012,.1923-bx)*l2;
+  }else{float l2=1.-smoothstep(.006,.03,px);base*=.9+.2*br;base*=mix(1.,.93+.14*tri(P,n,.7).g,l2);}
   vec3 cc=paint(base,n,P,ao,br,soft);if(M==6)cc=mix(cc,base*vec3(.93,.80,.80),.45);if(M==7||M==10)cc=mix(cc,base*vec3(1.02,.99,.97),.24);if(M==7)cc=min(cc,vec3(.925,.905,.865));
   o=vec4(fog(cc,P),1);
 }`;
@@ -195,7 +248,7 @@ void main(){
 const VS_TERRAIN=G_COMMON+G_GROUND+`
 layout(location=0) in vec3 aP;layout(location=5) in vec4 iA;out vec3 P;
 void main(){vec2 p=iA.xy+aP.xy;P=vec3(p.x,hgt(p)-aP.z,p.y);gl_Position=uVP*vec4(P,1);}`;
-const FS_TERRAIN=G_COMMON+G_LIGHT+G_GROUND+`
+const FS_TERRAIN=G_COMMON+G_LIGHT+G_GROUND+G_DET+`
 in vec3 P;out vec4 o;
 void main(){
 #ifdef CLIP
@@ -203,46 +256,56 @@ void main(){
 #endif
   vec3 n=gnrm(P.xz);vec4 t=texture(uBrush,P.xz*.060),t2=texture(uBrush,P.xz*.016);vec4 k=ctl(P.xz+(t.rg-.5)*1.5);
   float br=t.r*.55+t2.r*.45;
+  float ds=length(uCam-P),px=ds*.00105+.0004,nr=1.-smoothstep(.010,.034,px);
   vec3 g=grassCol(P.xz,t.r,t2.g);
+  {float md=(1.-smoothstep(.05,.16,px))*smoothstep(.2,.8,k.r),a=max(texture(uBrush,P.xz*vec2(.21,.10)).g,texture(uBrush,P.zx*vec2(.25,.12)+.3).g*.96);g*=mix(1.,mix(.84,1.08,smoothstep(.40,.72,a)),md*(1.-nr));} // 中景的草浪笔触
+  if(nr>0.){ // 草根：密密的短笔触，和草叶接得上
+    vec2 q=P.xz+(t.rg-.5)*.9;float a=texture(uBrush,q*vec2(.62,.27)).g,b=texture(uBrush,vec2(q.y,q.x)*vec2(.81,.36)+.4).g;float sk=max(a,b*.95);g*=mix(1.,mix(.66,1.12,smoothstep(.38,.74,sk)),nr*smoothstep(.2,.8,k.r));}
   vec3 sand=mix(vec3(.86,.82,.66),vec3(.95,.91,.78),t.r)*(.93+.12*t.g);
   float path=smoothstep(.34,.60,k.g+(t.g-.5)*.35);
-  g=mix(g,sand,path);
-  if(k.a>.04){ // 石板路：不规则石块
-    vec2 q=P.xz*1.95,ic=floor(q),f=fract(q);float d1=9.,d2=9.,id=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(i,j),w=ic+c;vec2 r=c+.5+.36*(fract(sin(vec2(dot(w,vec2(127.1,311.7)),dot(w,vec2(269.5,183.3))))*43758.5)-.5)*2.-f;float e=dot(r,r);if(e<d1){d2=d1;d1=e;id=fract(sin(dot(w,vec2(41.3,289.1)))*43758.5);}else if(e<d2)d2=e;}
-    float ds=length(uCam-P),gp=smoothstep(.02,.15,sqrt(d2)-sqrt(d1));gp=mix(.86,gp,smoothstep(80.,16.,ds));
-    vec3 st=mix(vec3(.78,.70,.54),vec3(.95,.87,.68),id)*(.90+.18*t.r);st=mix(vec3(.38,.33,.25),st,.35+.65*gp);g=mix(g,st,smoothstep(.35,.60,k.a+(t.g-.5)*.2));}
+  if(path>.01&&nr>0.){ // 土路：车辙一样的压痕、嵌在土里的小石子
+    sand*=mix(1.,.86+.24*texture(uBrush,P.xz*.42).r,nr);vec4 v=cellv(P.xz*4.6+(t.rg-.5));float on=step(.70,v.y),rd=length(v.zw),e=smoothstep(.36,.30,rd+(.9-v.y)*.5);
+    sand*=1.-.34*on*nr*smoothstep(.46,.34,length(v.zw+vec2(.07,-.07))+(.9-v.y)*.5)*(1.-e);vec3 pb=mix(vec3(.66,.62,.55),vec3(.93,.90,.82),fract(v.y*31.))*(.92+.9*dot(v.zw,vec2(.30,-.35)));sand=mix(sand,pb,on*e*nr);}
+  g=mix(g,sand,path);vec3 nb=n;
+  if(k.a>.04){ // 石板路：不规则石块，边缘磨圆，缝里长苔
+    vec2 q=P.xz*1.95+(t.rg-.5)*.16;vec4 v=cellv(q);float lf=smoothstep(95.,18.,ds),e=v.x/1.95,id2=fract(v.y*43.);vec4 f=texture(uBrush,P.xz*.55+v.y*3.);
+    vec3 st=mix(vec3(.76,.68,.53),vec3(.96,.88,.69),v.y)*(.90+.18*t.r);st=mix(st,st*vec3(.86,.91,.97),step(.80,id2)*.9);st=mix(st,st*vec3(1.02,.94,.84),step(id2,.16)*.9);
+    st*=mix(1.,.88+.24*f.g,nr);st*=1.-.30*smoothstep(.70,.76,f.a+(f.r-.5)*.2)*nr;st*=1.-.36*step(.80,fract(v.y*71.))*(1.-smoothstep(.004,.010+px*.5,abs(texture(uBrush,P.xz*.25+v.y*7.).a-.5)))*nr;
+    float bev=smoothstep(.11,.015,e);st+=st*.13*smoothstep(.10,.06,e)*smoothstep(.02,.05,e)*nr;float gp=cov(.030,px,e)*lf;
+    vec3 jt=mix(vec3(.42,.36,.27),vec3(.44,.54,.25),smoothstep(.46,.60,t2.a+(f.r-.5)*.3));st=mix(st,jt*(.8+.4*f.g),gp*.90);
+    float mk=smoothstep(.35,.60,k.a+(t.g-.5)*.2);nb=normalize(n+vec3(-v.z,0.,-v.w)*bev*1.15*nr*mk);g=mix(g,st,mk);}
   float beach=smoothstep(1.15,.40,P.y+(t2.r-.5)*.8);g=mix(g,mix(vec3(.88,.80,.58),vec3(.95,.88,.68),t.r),beach);
   float cliff=smoothstep(.80,.62,n.y+(t.r-.5)*.22);
   vec3 rk=mix(vec3(.55,.52,.42),vec3(.68,.60,.47),t2.a)*(.75+.5*texture(uBrush,vec2(P.x+P.z,P.y*2.)*.04).r);
   g=mix(g,rk,cliff*(1.-beach*.5));
   g=mix(g,vec3(.16,.50,.62),smoothstep(-.2,-3.2,P.y)*.8);
-  o=vec4(fog(paint(g,n,P,1.,br,.1),P),1);
+  o=vec4(fog(paint(g,nb,P,1.,br,.1),P),1);
 }`;
 // 草丛：围绕镜头铺开，跟着风和主角倒伏
 const VS_GRASS=G_COMMON+G_GROUND+`
-uniform vec4 uHero;uniform float uGN,uGS;out vec3 P;out vec3 Cg;out float T;out float Ed;
+uniform vec4 uHero;uniform float uGN,uGS,uFine;out vec3 P;out float Sd;out vec3 Cg;out float T;out float Ed;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 void main(){
   int id=gl_InstanceID,N=int(uGN);vec2 c=floor(uCam.xz/uGS)+vec2(id%N-N/2,id/N-N/2);
   float r1=h1(c),r2=h1(c+71.3),r3=h1(c+13.7);vec2 p=(c+vec2(r1,r2))*uGS;
   vec4 k=ctl(p);float d=distance(p,uCam.xz),R=uGN*uGS*.5;float y=hgt(p);
   float keep=k.r*(1.-smoothstep(R*.55,R*.98,d+r3*5.));
-  if(keep<.32+r3*.3||y<.9){gl_Position=vec4(2,2,2,1);P=vec3(0);Cg=vec3(0);T=0.;Ed=0.;return;}
+  if(keep<.32+r3*.3||y<.9){gl_Position=vec4(2,2,2,1);P=vec3(0);Cg=vec3(0);T=0.;Ed=0.;Sd=0.;return;}
   int v=gl_VertexID%3,b=gl_VertexID/3;float fb=float(b);float a=r1*6.283+fb*1.9;vec2 dir=vec2(cos(a),sin(a));
   float tall=(.22+.34*r2+.26*texture(uBrush,p*.013).a)*smoothstep(.3,.8,keep)*(.7+.5*fract(r3*7.+fb*.37));
-  float wide=.034+d*.0026;
+  float wide=mix(.027+d*.0028,.0125+d*.0020,uFine);tall*=mix(1.,.40+.34*fract(r2*9.+fb*.61),uFine);Sd=v==0?-1.:v==1?1.:0.;
   float top=v==2?1.:0.;vec2 off=dir*(.12+.12*r3)*(fb-.8)+vec2(-dir.y,dir.x)*(v==0?-wide:v==1?wide:0.);
   float w=texture(uBrush,p*.012-uTime*vec2(.030,.018)).a;w=smoothstep(.35,.75,w);
   vec2 lean=vec2(.75,.40)*(w*.95-.12)+dir*.28+vec2(sin(uTime*2.6+r1*9.),cos(uTime*2.2+r2*9.))*.06;
   vec2 q=p-uHero.xz;float hd=length(q)+abs(y-uHero.y)*.8;lean+=q/(length(q)+.05)*smoothstep(1.2+uHero.w*2.4,.1,hd)*(1.2+uHero.w);
   P=vec3(p.x+off.x+lean.x*tall*top,y-.05+tall*top*(1.-.22*dot(lean,lean)*.5),p.y+off.y+lean.y*tall*top);
   vec4 t=texture(uBrush,p*.060),t2=texture(uBrush,p*.016);
-  Cg=grassCol(p,t.r,t2.g);Cg=mix(Cg*mix(.98,.84,smoothstep(34.,5.,d)),Cg*1.12+vec3(.05,.05,0.),top)+vec3(.05,.06,.01)*w*top;
+  Cg=grassCol(p,t.r,t2.g);float hv=fract(r1*23.+fb*.37);Cg*=.90+.20*hv;Cg=mix(Cg,Cg*vec3(1.18,1.02,.70),step(.90,hv)*.8);Cg=mix(Cg*mix(.96,mix(.60,.50,uFine),smoothstep(30.,6.,d)),Cg*1.14+vec3(.05,.06,0.),top)+vec3(.05,.06,.01)*w*top;
   T=top;Ed=r3;gl_Position=uVP*vec4(P,1);
 }`;
 const FS_GRASS=G_COMMON+G_LIGHT+G_GROUND+`
-in vec3 P;in vec3 Cg;in float T;in float Ed;out vec4 o;
-void main(){vec3 n=gnrm(P.xz);float br=texture(uBrush,P.xz*.060).r*.55+texture(uBrush,P.xz*.016).r*.45;o=vec4(fog(paint(Cg,n,P,1.,br,.1),P),0.);}`; // 透明度 0：草不描墨线
+in vec3 P;in vec3 Cg;in float T;in float Ed;in float Sd;out vec4 o;
+void main(){vec3 n=gnrm(P.xz);float br=texture(uBrush,P.xz*.060).r*.55+texture(uBrush,P.xz*.016).r*.45;o=vec4(fog(paint(Cg*(Sd>0.?1.07:.90),n,P,1.,br,.1),P),0.);}`; // 透明度 0：草不描墨线
 // 树：每张叶片都朝向镜头，法线取自树冠球面
 const VS_TREE=G_COMMON+`
 layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;layout(location=3) in vec4 aUV;

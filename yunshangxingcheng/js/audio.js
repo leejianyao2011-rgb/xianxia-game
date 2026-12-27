@@ -13,16 +13,19 @@ const Synth=(()=>{
   const drop=(d,t,f0,f1,len,a)=>{const o=t*SR|0,n=len*SR*4|0;let ph=0;for(let i=0;i<n&&o+i<d.length;i++){const u=i/(len*SR);ph+=TAU*(f0+(f1-f0)*Math.min(1,u))/SR;d[o+i]+=Math.sin(ph)*Math.exp(-u*1.6)*Math.min(1,i/40)*a}};
   // 水的哗声：带通中心慢慢移动的噪声
   const wash=(d,t,len,f0,f1,q,a,att=.02)=>{const o=t*SR|0,n=len*SR|0;let lo=0,bp=0;for(let i=0;i<n&&o+i<d.length;i++){const u=i/n,f=2*Math.sin(Math.PI*(f0*Math.pow(f1/f0,u))/SR),e=Math.min(1,i/(att*SR))*Math.pow(1-u,2.2);lo+=f*bp;const hi=W()-lo-bp/q;bp+=f*hi;d[o+i]+=bp*e*a}};
+  // 草叶摩擦：噪声连过三道低通，再用慢起伏的随机包络打散成一丛丛
+  const brushy=(d,t,att,dec,fc,a,rate)=>{const o=t*SR|0,n=(att+dec*5)*SR|0,k=1-Math.exp(-TAU*fc/SR),kh=1-Math.exp(-TAU*170/SR),km=1-Math.exp(-TAU*rate/SR);let x=0,y=0,z=0,h=0,m=0,m2=0;for(let i=0;i<n&&o+i<d.length;i++){const u=i/SR,e=u<att?.5-.5*Math.cos(Math.PI*u/att):Math.exp(-(u-att)/dec);x+=(W()-x)*k;y+=(x-y)*k;z+=(y-z)*k*1.6;h+=(z-h)*kh;m+=(W()-m)*km;m2+=(m-m2)*km;d[o+i]+=(z-h)*e*a*Math.max(.25,1+m2*22)*3}};
   const fin=(d,pk)=>{let m=0;for(const v of d)m=Math.max(m,Math.abs(v));const k=pk/(m||1),n=d.length;for(let i=0;i<n;i++)d[i]*=k*Math.min(1,(n-i)/600);return d};
   const V={
-    grass:()=>mk(.34,d=>{const n=rn(17,25)|0;for(let i=0;i<n;i++){const t=i<n*.6?rn(0,.085):rn(.09,.20);grain(d,t,rn(.004,.017),rn(1900,6200),rn(1.1,2.6),rn(.25,1)*(i<n*.6?1:.55))}wash(d,0,.22,2600,1500,.8,.20);thud(d,.004,rn(72,92),.022,.28)}),
+    // 草地：一声"沙"——软布一样的气声，先踩下去，再拨开；没有尖声，也没有会响的音高
+    grass:()=>mk(.40,d=>{brushy(d,0,.022,.050,2700*rn(.86,1.14),1,60);brushy(d,rn(.085,.12),.045,.060,1900*rn(.86,1.14),.50,42);thud(d,.004,rn(58,70),.026,.13,.012)}),
     dirt:()=>mk(.30,d=>{thud(d,0,rn(84,108),.026,1.0,.05);wash(d,0,.10,900,420,.8,.55,.004);const n=rn(7,12)|0;for(let i=0;i<n;i++)grain(d,rn(.01,.15),rn(.002,.007),rn(1300,3600),rn(2,4),rn(.12,.5))}),
     stone:()=>mk(.26,d=>{const f=rn(.92,1.08);grain(d,0,.0035,1750*f,3,1.5);grain(d,.001,.006,820*f,3.5,1.2);thud(d,0,150*f,.020,.60,.08);grain(d,rn(.055,.075),.005,2300*f,2.4,.50);wash(d,.002,.13,2100,1200,.9,.30,.006)}),
     wood:()=>mk(.30,d=>{const f=rn(.92,1.08);grain(d,0,.020,235*f,9,2.4);grain(d,0,.013,460*f,8,1.3);grain(d,0,.004,1500*f,3,.5);thud(d,0,98*f,.025,.6)}),
     metal:()=>mk(.45,d=>{const f=rn(.95,1.05);grain(d,0,.003,2600*f,2,.6);for(const[k,a,l]of[[415,.5,.05],[688,.34,.045],[1130,.2,.035]])grain(d,0,l,k*f,60,a*2);thud(d,0,120*f,.02,.6)}),
     water:()=>mk(.62,d=>{wash(d,0,.30,520,1500,1.1,.9,.012);wash(d,.02,.44,1900,3900,.9,.72,.02);thud(d,0,rn(88,120),.035,.32);const n=rn(6,10)|0;for(let i=0;i<n;i++){const f=rn(520,1500);drop(d,rn(.05,.42),f,f*rn(1.25,1.9),rn(.012,.035),rn(.05,.20))}}),
     splash:()=>mk(1.3,d=>{thud(d,0,62,.09,1.2);wash(d,0,.62,360,1300,1,1.2,.01);wash(d,.04,1.0,1600,3900,.8,.95,.04);for(let i=0;i<26;i++){const f=rn(420,1500);drop(d,rn(.12,1.05),f,f*rn(1.2,1.9),rn(.012,.04),rn(.04,.16))}}),
-    petal:()=>mk(.55,d=>{for(let i=0;i<30;i++)grain(d,Math.pow(R(),.8)*.42,rn(.005,.018),rn(3200,7600),rn(1,2),rn(.1,.7)*(1-i/60));wash(d,0,.45,3000,4600,.7,.16,.09)}),
+    petal:()=>mk(.55,d=>{brushy(d,0,.09,.09,1700,1,24)}),
     cloth:()=>mk(.42,d=>{wash(d,0,.34,420,1100,.8,1,.07);wash(d,.04,.26,1600,900,.8,.32,.05);thud(d,.02,70,.03,.3)}),
     land:()=>mk(.40,d=>{thud(d,0,64,.05,1.3,.04);wash(d,0,.16,700,260,.8,.7,.004)}),
     stomp:()=>mk(2.2,d=>{thud(d,0,38,.20,1.6,.012);thud(d,.05,56,.12,.8,.02);wash(d,0,1.1,240,90,.8,1.0,.02);for(let i=0;i<34;i++)grain(d,.05+Math.pow(R(),1.5)*1.5,rn(.004,.03),rn(260,1500),rn(1.5,4),rn(.05,.30))}),
