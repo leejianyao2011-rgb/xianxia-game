@@ -5,7 +5,7 @@ uniform vec3 uSun,uSunCol,uShCol,uSkyTop,uSkyMid,uSkyHor,uFogCol,uFogSun;
 uniform sampler2D uBrush;
 `;
 const G_LIGHT=`
-uniform sampler2DShadow uS0,uS1,uS2;uniform mat4 uM0,uM1,uM2;uniform float uTownSh;
+uniform sampler2DShadow uS0,uS1,uS2;uniform mat4 uM0,uM1,uM2;uniform float uTownSh;uniform vec3 uRoomC,uRoomH;
 float tap(sampler2DShadow s,vec3 c,float r){return (texture(s,c+vec3(r,r*.4,0))+texture(s,c+vec3(-r*.4,r,0))+texture(s,c+vec3(-r,-r*.4,0))+texture(s,c+vec3(r*.4,-r,0)))*.25;}
 float inside(vec3 c){vec3 q=abs(c-.5)*2.;return 1.-smoothstep(.86,.98,max(q.x,max(q.y,q.z)));}
 float shadowAt(vec3 P,vec3 N){
@@ -24,7 +24,11 @@ vec3 paint(vec3 base,vec3 N,vec3 P,float ao,float br,float soft){
   float l=smoothstep(-.14-soft,.46,dot(N,uSun)+(br-.5)*.30);
   if(l>0.)l*=shadowAt(P,N);
   vec3 sh=uShCol*(.90+.16*N.y-.05*N.x)*mix(.60,1.,ao);
-  sh+=vec3(.10,.13,.03)*max(-N.y*.6+.2,0.)*(1.-uDusk*.5);
+  // 城堡大厅里：烛光暖色，不吃太阳
+  vec3 rq=abs(P-uRoomC)-uRoomH;float ind=smoothstep(.5,-.1,max(rq.x,max(rq.y,rq.z)));
+  if(ind>0.){vec3 lp=vec3(P.x,P.y-uRoomC.y-2.6,mod(P.z-uRoomC.z+8.,16.)-8.);float g=exp(-dot(lp,lp)*.010);vec3 wl=vec3(abs(P.x)-14.6,P.y-uRoomC.y+4.9,mod(P.z+95.+3.7,7.4)-3.7);g+=.55*exp(-dot(wl,wl)*.09);
+    vec3 L1=normalize(vec3(-P.x*.05,1.1,.45));sh=mix(sh,(vec3(.66,.60,.62)+vec3(.46,.31,.12)*g)*(.80+.28*smoothstep(-.4,.7,dot(N,L1)+(br-.5)*.25))*mix(.62,1.,ao),ind);l*=1.-ind;}
+  sh+=(1.-ind)*vec3(.10,.13,.03)*max(-N.y*.6+.2,0.)*(1.-uDusk*.5);
   vec3 c=base*mix(sh,uSunCol*mix(.82,1.,ao),l);
   c+=base*base*vec3(.32,.10,-.04)*l*(1.-l)*1.3;
   return c;
@@ -179,8 +183,8 @@ void main(){
     vec4 k=texture(uBrush,U*.21);float ds=length(uCam-P),lf=smoothstep(240.,35.,ds);
     base*=.90+.20*br;base=mix(base,base*vec3(1.05,.96,.82),smoothstep(.42,.75,t2.a)*.6);base=mix(base,base*vec3(.86,.94,.96),smoothstep(.55,.25,t2.a)*.6);
     base*=1.-.10*step(.52,texture(uBrush,floor(U*vec2(1.1,2.2))*.137).r)*lf;
-    base*=1.-smoothstep(.25,.8,k.b)*.46*lf;float mo=smoothstep(.70,.95,n.y+(t2.a-.5)*1.2)*step(.35,n.y);base=mix(base,vec3(.55,.66,.32),mo*.55);
-  }else if(M==14){ // 桥面石板
+    base*=1.-smoothstep(.25,.8,k.b)*.46*lf;float mo=smoothstep(.70,.95,n.y+(t2.a-.5)*1.2)*step(.35,n.y);base=mix(base,vec3(.62,.68,.40),mo*.22);
+  }else if(M==14){ // 石板地
     vec4 k=texture(uBrush,U.yx*.16);base*=.88+.2*br;base*=1.-smoothstep(.25,.8,k.b)*.40;
   }else if(M==9){br=texture(uBrush,U.yx*vec2(.10,.5)).g;base*=.80+.38*br;base*=1.-.3*smoothstep(.90,.97,fract(U.x*1.1));
   }else base*=.9+.2*br;
@@ -204,7 +208,7 @@ void main(){
   float path=smoothstep(.34,.60,k.g+(t.g-.5)*.35);
   g=mix(g,sand,path);
   if(k.a>.04){ // 石板路：不规则石块
-    vec2 q=P.xz*1.55,ic=floor(q),f=fract(q);float d1=9.,d2=9.,id=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(i,j),w=ic+c;vec2 r=c+.5+.36*(fract(sin(vec2(dot(w,vec2(127.1,311.7)),dot(w,vec2(269.5,183.3))))*43758.5)-.5)*2.-f;float e=dot(r,r);if(e<d1){d2=d1;d1=e;id=fract(sin(dot(w,vec2(41.3,289.1)))*43758.5);}else if(e<d2)d2=e;}
+    vec2 q=P.xz*1.95,ic=floor(q),f=fract(q);float d1=9.,d2=9.,id=0.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 c=vec2(i,j),w=ic+c;vec2 r=c+.5+.36*(fract(sin(vec2(dot(w,vec2(127.1,311.7)),dot(w,vec2(269.5,183.3))))*43758.5)-.5)*2.-f;float e=dot(r,r);if(e<d1){d2=d1;d1=e;id=fract(sin(dot(w,vec2(41.3,289.1)))*43758.5);}else if(e<d2)d2=e;}
     float ds=length(uCam-P),gp=smoothstep(.02,.15,sqrt(d2)-sqrt(d1));gp=mix(.86,gp,smoothstep(80.,16.,ds));
     vec3 st=mix(vec3(.78,.70,.54),vec3(.95,.87,.68),id)*(.90+.18*t.r);st=mix(vec3(.38,.33,.25),st,.35+.65*gp);g=mix(g,st,smoothstep(.35,.60,k.a+(t.g-.5)*.2));}
   float beach=smoothstep(1.15,.40,P.y+(t2.r-.5)*.8);g=mix(g,mix(vec3(.88,.80,.58),vec3(.95,.88,.68),t.r),beach);
@@ -293,7 +297,7 @@ void main(){
     if(K.z>1.05&&K.z<1.5&&(K.x<.5||K.x>2.5)){lo=vec3(.42,.24,.12);mi=vec3(.80,.50,.17);hi=vec3(.98,.76,.30);}
     float tone=clamp(up*.58+(lm-.45)*.75+(K.y-.8)*.55+.10,0.,1.);
     vec3 base=mix(lo,mi,smoothstep(.10,.52,tone));base=mix(base,hi,smoothstep(.55,1.0,tone));
-    if(K.x>2.5)base=mix(lo,mi,.25)*.90;
+    if(K.x>2.5)base=mix(lo,mi,.62);
     c=paint(base,nn,P,K.y*mix(.80,1.,lm),.5+(lm-.5)*.5,.10);
     // 逆光透亮与边缘柔光
     float bk=pow(max(dot(-v,uSun),0.),3.)*K.y*(K.x<1.5?1.:.3);c+=hi*uSunCol*bk*(.22+.25*lm);
