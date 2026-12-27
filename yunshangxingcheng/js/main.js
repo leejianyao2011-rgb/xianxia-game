@@ -4,7 +4,7 @@ const cv=$('c');
 let PR={},TX={},FB={},SH=[],GEO={},W,TOWN=null,HERO,world,mesh={},ready=false;
 const cam={p:[0,30,170],t:[0,0,0],fov:.96,yaw:Math.PI,pitch:.20,dist:6.2,V:null,P:null,VP:null};
 const S={time:0,dusk:0,duskT:0,scale:1,gn:170,fn:112,mode:'title',ui:true,q:'auto',frame:0};
-const pl={p:[0,21,112],v:[0,0,0],yaw:Math.PI,ground:false,en:1,fly:0,glide:false,flying:false,jumpT:0,bank:0,onTown:false,air:0};
+const pl={p:[0,39,107],v:[0,0,0],yaw:Math.PI,ground:false,en:1,fly:0,glide:false,flying:false,jumpT:0,bank:0,onTown:false,air:0};
 const DAY={sun:[-.52,.60,.56],uSunCol:[1.09,1.05,.93],uShCol:[.58,.73,.86],uSkyTop:[.10,.47,.84],uSkyMid:[.30,.70,.94],uSkyHor:[.76,.92,.96],uFogCol:[.62,.83,.95],uFogSun:[.98,.97,.88]};
 const DUS={sun:[-.80,.31,.42],uSunCol:[1.24,.93,.68],uShCol:[.60,.58,.80],uSkyTop:[.30,.42,.80],uSkyMid:[.60,.58,.86],uSkyHor:[.99,.77,.79],uFogCol:[.79,.69,.86],uFogSun:[1.02,.74,.58]};
 let U={};
@@ -16,7 +16,7 @@ async function boot(){
   gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:!!Q.get('t')});
   if(!gl){status('这个浏览器不支持 WebGL2，打不开 3D 画面',0);return}
   status('调颜料',.05);await tick();
-  const sm={uBrush:0,uS0:1,uS1:2,uS2:3,uHgt:4,uNrm:5,uCtl:6,uLeaf:7,uCloud:8,uRefl:9,uT:10,uB:11,uFlora:13};
+  const sm={uBrush:0,uS0:1,uS1:2,uS2:3,uHgt:4,uNrm:5,uCtl:6,uLeaf:7,uCloud:8,uRefl:9,uT:10,uB:11,uFlora:13,uDep:14};
   const P=(n,v,f,d)=>{const p=mkProg(v,f,d);gl.useProgram(p.p);p.set(sm);PR[n]=p};
   P('st',VS_STATIC,FS_STATIC);P('stD',VS_STATIC,FS_DEPTH);await tick();
   P('sk',VS_STATIC,FS_STATIC,'SKIN');P('skD',VS_STATIC,FS_DEPTH,'SKIN');await tick();
@@ -28,13 +28,13 @@ async function boot(){
   TX.hgt=mkTex(HN,HN,gl.R16F,gl.RED,gl.FLOAT,HM);
   const nm=new Uint8Array(HN*HN*4);for(let j=0;j<HN;j++)for(let i=0;i<HN;i++){const g=(a,b)=>HM[clamp(b,0,HN-1)*HN+clamp(a,0,HN-1)];const n=norm([g(i-1,j)-g(i+1,j),4,g(i,j-1)-g(i,j+1)]);const o=(j*HN+i)*4;nm[o]=(n[0]*.5+.5)*255;nm[o+1]=(n[2]*.5+.5)*255}
   TX.nrm=mkTex(HN,HN,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,nm);TX.ctl=bakeControl();
-  status('搬石头',.56);await tick();world=buildWorld();mesh.w=world.m.build(110);S.tris=world.m.i.length/3;
-  world.col=new Collider([world.m]);
+  status('盖王城',.56);await tick();world=buildWorld();mesh.w=world.m.build(110);S.tris=world.m.i.length/3;
+  world.col=new Collider([world.m,world.ghost]);
   // 花树下的草矮一些，落花才看得见
   for(const t of world.trees)if(t.k==6){const r=5.6*t.s;for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++){const d=Math.hypot(i,j)/r;if(d>1)continue;const o=((t.z+j+512|0)*1024+(t.x+i+512|0))*4;if(CTL[o]>150)CTL[o]=mix(118,CTL[o],sst(.45,1,d))}}
-  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,TX.ctl);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1024,gl.RGBA,gl.UNSIGNED_BYTE,CTL);world.m=null;
+  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,TX.ctl);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1024,gl.RGBA,gl.UNSIGNED_BYTE,CTL);world.m=world.ghost=null;
   status('立起雪山',.70);await tick();mesh.far=buildFar().build(1400);
-  status('缝主角的衣服',.90);await tick();const hm=buildHero();mesh.hero=hm.build();S.heroTris=hm.i.length/3;HERO=new Hero();
+  status('缝主角的衣服',.90);await tick();const hm=buildHero();mesh.hero=hm.build();S.heroTris=hm.i.length/3;HERO=new Hero();status('请居民进城',.93);await tick();Folk.init();
   terrainGeo();treeGeo();cloudGeo();miscGeo();
   SH=[mkShadow(1536),mkShadow(2048),mkShadow(1024)];
   bindTex();status('放云',.95);await tick();bakeClouds();
@@ -44,7 +44,7 @@ async function boot(){
   ready=true;$('load').classList.add('off');$('title').classList.remove('off');
   if(!Q.get('t'))requestAnimationFrame(loop);
 }
-function bindTex(){const b=(u,t)=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t)};b(0,TX.brush);b(1,SH[0].t);b(2,SH[1].t);b(3,SH[2].t);b(4,TX.hgt);b(5,TX.nrm);b(6,TX.ctl);b(7,TX.leaf);b(13,TX.flora);if(TX.cloud)b(8,TX.cloud);gl.activeTexture(gl.TEXTURE10)}
+function bindTex(){const b=(u,t)=>{gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,t)};b(0,TX.brush);b(1,SH[0].t);b(2,SH[1].t);b(3,SH[2].t);b(4,TX.hgt);b(5,TX.nrm);b(6,TX.ctl);b(7,TX.leaf);b(13,TX.flora);if(FB.dep)b(14,FB.dep);if(TX.cloud)b(8,TX.cloud);gl.activeTexture(gl.TEXTURE10)}
 
 // ---------- 几何准备 ----------
 function terrainGeo(){const n=32,v=[],ix=[];const id=(i,j)=>j*(n+1)+i;for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)v.push(i*2,j*2,0);
@@ -56,12 +56,10 @@ function terrainGeo(){const n=32,v=[],ix=[];const id=(i,j)=>j*(n+1)+i;for(let j=
   const ch=[];for(let b=0;b<16;b++)for(let a=0;a<16;a++){let lo=1e9,hi=-1e9;for(let j=0;j<=32;j+=2)for(let i=0;i<=32;i+=2){const h=HM[(b*32+j)*HN+a*32+i];lo=Math.min(lo,h);hi=Math.max(hi,h)}ch.push({x:-512+a*64,z:-512+b*64,lo:[-512+a*64,lo-4,-512+b*64],hi:[-448+a*64,hi+1,-448+b*64]})}
   GEO.te={vao,ib,lods,ch}}
 function treeGeo(){GEO.tp=[0,1,2,3,4,5].map(k=>[0,1,2].map(l=>treeProto(k,l)));GEO.ti=gl.createBuffer();const R=rng(9);
-  const pick=t=>t.k!=0||t.s<.6?t.k:[0,0,4,5,5][R()*5|0];GEO.trees=world.trees.map(t=>t.k==6?{k:t.s>1?5:0,x:t.x,y:t.y,z:t.z,s:t.s,rot:R()*TAU,hue:2,sx:1,ph:R()}:({k:pick(t),x:t.x,y:t.y,z:t.z,s:t.s,rot:R()*TAU,hue:R()*R(),sx:.88+R()*.24,ph:R()}));petalInit(GEO.trees);GEO.tt=(TOWN?TOWN.trees:[]).map(t=>({k:t.k,p:t.p,s:t.s,rot:R()*TAU,hue:R()*.3,sx:1,ph:R()}));GEO.ta=new Float32Array((GEO.trees.length+1200)*8)}
+  const pick=t=>t.k!=0||t.s<.6?t.k:[0,0,4,5,5][R()*5|0];GEO.trees=world.trees.map(t=>t.k==6?{k:t.s>1?5:0,x:t.x,y:t.y,z:t.z,s:t.s,rot:R()*TAU,hue:2,sx:1,ph:R()}:({k:pick(t),x:t.x,y:t.y,z:t.z,s:t.s,rot:R()*TAU,hue:t.au?1.3:R()*R(),sx:.88+R()*.24,ph:R()}));petalInit(GEO.trees);GEO.tt=(TOWN?TOWN.trees:[]).map(t=>({k:t.k,p:t.p,s:t.s,rot:R()*TAU,hue:R()*.3,sx:1,ph:R()}));GEO.ta=new Float32Array((GEO.trees.length+1200)*8)}
 function cloudGeo(){const R=rng(31),c=[];
   for(let i=0;i<27;i++){const a=(i+R()*.7)/27*TAU,r=1000+R()*1700,s=(230+R()*300)*(Math.cos(a-4.88)>.93||Math.cos(a-4.02)>.90?.55:1);c.push([Math.cos(a)*r,(Math.cos(a-4.88)>.93||Math.cos(a-4.02)>.90?s*.35:70+s*.45+R()*R()*420),Math.sin(a)*r,s,R()*8|0,.72+R()*.3,1])}
   for(let i=0;i<9;i++){const a=R()*TAU,r=360+R()*380,s=46+R()*62;c.push([Math.cos(a)*r,100+R()*150,Math.sin(a)*r,s,R()*8|0,.75,.97])}
-  // 花园四周的低雾
-  for(const[x,y,z,s]of[[-64,36,-150,30],[72,40,-158,34],[150,146,-268,44],[112,150,-340,50],[215,150,-350,46],[-150,44,-100,24]])c.push([x,y,z,s,R()*8|0,.72,.80]);
   GEO.clouds=c;GEO.cb=gl.createBuffer();const vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,-1,0,1,1,0,-1,1,0]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,GEO.cb);for(const[l,o]of[[5,0],[6,16]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,4,gl.FLOAT,false,32,o);gl.vertexAttribDivisor(l,1)}GEO.cv=vao;GEO.ca=new Float32Array(160*8)}
 
@@ -78,7 +76,7 @@ function bakeClouds(){const w=1536,h=768;const f=mkFBO(w,h,false);bindTex();gl.b
 let MS=null;
 function resize(){const w=cv.clientWidth||innerWidth,h=cv.clientHeight||innerHeight;const dpr=Math.min(devicePixelRatio||1,2.2);let W0=w*dpr,H0=h*dpr;const cap=S.q=='low'?1.0e6:2.15e6,k=Math.min(1,Math.sqrt(cap/(W0*H0)))*S.scale;const X=Math.max(320,Math.round(W0*k)),Y=Math.max(180,Math.round(H0*k));
   if(FB.w==X&&FB.h==Y)return;FB.w=X;FB.h=Y;cv.width=X;cv.height=Y;for(const n of['main','b1','b2'])if(FB[n])FB[n].free();if(MS){gl.deleteFramebuffer(MS.f);gl.deleteRenderbuffer(MS.c);gl.deleteRenderbuffer(MS.d)}
-  gl.activeTexture(gl.TEXTURE12);FB.main=mkFBO(X,Y,false);const bx=X>>2,by=Y>>2;FB.b1=mkFBO(bx,by,false);FB.b2=mkFBO(bx,by,false);
+  gl.activeTexture(gl.TEXTURE12);FB.main=mkFBO(X,Y,false);if(FB.dep)gl.deleteTexture(FB.dep);FB.dep=mkTex(X,Y,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null,{filter:gl.NEAREST});gl.bindFramebuffer(gl.FRAMEBUFFER,FB.main.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,FB.dep,0);const bx=X>>2,by=Y>>2;FB.b1=mkFBO(bx,by,false);FB.b2=mkFBO(bx,by,false);
   const s=Math.min(4,gl.getParameter(gl.MAX_SAMPLES));MS={f:gl.createFramebuffer(),c:gl.createRenderbuffer(),d:gl.createRenderbuffer()};gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);
   gl.bindRenderbuffer(gl.RENDERBUFFER,MS.c);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,s,gl.RGBA8,X,Y);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,MS.c);
   gl.bindRenderbuffer(gl.RENDERBUFFER,MS.d);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,s,gl.DEPTH_COMPONENT24,X,Y);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,MS.d);bindTex()}
@@ -133,7 +131,7 @@ function dynShadows(showHero,view){
   }}
   const f=norm([cam.t[0]-cam.p[0],0,cam.t[2]-cam.p[2]]),R=46;const c=add(S.mode=='play'?pl.p:add(cam.p,mulS(norm(sub(cam.t,cam.p)),30)),mulS(f,R*.62));const v0=lightM(c,R,420,1536);U.uM0=M4.mul(BIAS,v0);beginSh(0);const P=planes(v0);use('stD',{uVP:v0});drawParts(mesh.w,P);drawTrees('trD',P,{uVP:v0,...lightAxes()},1,1e9,false);
   drawSectors('stD',P,{uVP:v0});
-  if(showHero){skin('skD',HERO.bones,mesh.hero,{uVP:v0});use('stD',{uVP:v0});drawCape(true);drawSlots('skD',{uVP:v0})}
+  Folk.draw('skD',P,{uVP:v0},45);if(showHero){skin('skD',HERO.bones,mesh.hero,{uVP:v0});use('stD',{uVP:v0});drawCape(true);drawSlots('skD',{uVP:v0})}
   gl.disable(gl.POLYGON_OFFSET_FILL)}
 
 // ---------- 云 ----------
@@ -158,7 +156,7 @@ function render(){
   // 主画面
   gl.bindFramebuffer(gl.FRAMEBUFFER,MS.f);gl.viewport(0,0,FB.w,FB.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const ax=axes(V);
   if(hero){skin('sk',HERO.bones,mesh.hero);use('st');drawCape();drawSlots('sk')}
-  use('st');drawParts(mesh.w,pr);drawSectors('st',pr);
+  use('st');drawParts(mesh.w,pr);drawSectors('st',pr);Folk.draw('sk',pr,undefined,130);
   if(TOWN&&sphIn(pr,TOWN.body[12],TOWN.body[13],TOWN.body[14],98))skin('sk',TOWN.bones,mesh.town);
   gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);drawTrees('tr',pr,ax);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   drawTerrain('te',pr,0);
@@ -174,11 +172,11 @@ function render(){
   use('mo',{uPx:FB.h/Math.tan(fov/2)*.5*2});gl.bindVertexArray(GEO.empty);gl.drawArrays(gl.POINTS,0,220);
   gl.disable(gl.BLEND);gl.depthMask(true);
   // 合成
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,MS.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FB.main.f);gl.blitFramebuffer(0,0,FB.w,FB.h,0,0,FB.w,FB.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,MS.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FB.main.f);gl.blitFramebuffer(0,0,FB.w,FB.h,0,0,FB.w,FB.h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST);gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]);
   gl.disable(gl.DEPTH_TEST);const full=(prog,t,tgt,w,h,o)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,tgt);gl.viewport(0,0,w,h);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,t);const p=PR[prog];gl.useProgram(p.p);p.set(o);gl.bindVertexArray(GEO.empty);gl.drawArrays(gl.TRIANGLES,0,3)};
   const a=FB.b1,b=FB.b2;full('br',FB.main.t,a.f,a.w,a.h,{uD:[1/FB.w,1/FB.h]});full('bl',a.t,b.f,b.w,b.h,{uD:[1.3/a.w,0]});full('bl',b.t,a.f,a.w,a.h,{uD:[0,1.3/a.h]});full('bl',a.t,b.f,b.w,b.h,{uD:[3/a.w,0]});full('bl',b.t,a.f,a.w,a.h,{uD:[0,3/a.h]});
-  gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,a.t);full('po',FB.main.t,null,FB.w,FB.h,{uRes:[FB.w,FB.h],uDusk:S.dusk});
-  gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,null);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(null)}
+  gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,a.t);gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,FB.dep);full('po',FB.main.t,null,FB.w,FB.h,{uRes:[FB.w,FB.h],uDusk:S.dusk});
+  gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,null);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(null)}
 
 // ---------- 操作 ----------
 const key={},joy={id:-1,x:0,y:0,ox:0,oy:0},look={id:-1,x:0,y:0,t:0},btn={jump:false,fly:false};
@@ -255,7 +253,7 @@ function useIt(){
   if(!near||HERO.action||!pl.ground)return;const k=near,t=k.town?M4.pt(TOWN.body,[k.lp[0],k.lp[1],k.lp[2]-2]):k.beam;pl.yaw=Math.atan2(t[0]-pl.p[0],t[2]-pl.p[2]);HERO.act('interact',()=>{k.on=true;HERO.setExpr('happy',2.6);Snd.play('chime',{v:.34});const n=INTER.filter(q=>q.on).length;toast(k.name+' 已唤醒　'+n+' / '+INTER.length);HERO.fire('unlock',k)})}
 // ---------- 脚下是什么 ----------
 // 返回 grass dirt stone water wood metal
-function surface(){const m=pl.mt;if(m!=-1&&m!==undefined)return m==1?'grass':m==9?'wood':m==8?'metal':'stone';const h=H(pl.p[0],pl.p[2]);if(h<-.05)return'water';if(h<.95||ctlAt(pl.p[0],pl.p[2],1)>.42)return'dirt';return ctlAt(pl.p[0],pl.p[2],0)>.3?'grass':slope(pl.p[0],pl.p[2],1.5)>.7?'stone':'dirt'}
+function surface(){const m=pl.mt;if(m!=-1&&m!==undefined)return m==1?'grass':m==9?'wood':m==8?'metal':'stone';const h=H(pl.p[0],pl.p[2]);if(ctlAt(pl.p[0],pl.p[2],3)>.45)return'stone';if(h<-.05)return'water';if(h<.95||ctlAt(pl.p[0],pl.p[2],1)>.42)return'dirt';return ctlAt(pl.p[0],pl.p[2],0)>.3?'grass':slope(pl.p[0],pl.p[2],1.5)>.7?'stone':'dirt'}
 const inFlowers=()=>pl.mt==-1&&ctlAt(pl.p[0],pl.p[2],0)>.72&&brushA(pl.p[0]*.0062+.13,pl.p[2]*.0062+.13)>.56;
 let foot=1;function onStep(r){foot=-foot;const s=surface(),sd=[Math.cos(pl.yaw)*foot*.10,0,-Math.sin(pl.yaw)*foot*.10],p=add(pl.p,sd);Snd.step(s,r,foot);
   if(s=='water'){splash(p,.12+r*.55,pl.v);if(r>.5)puff([p[0],.02,p[2]],.22,1,.1)}else if(s=='dirt'&&r>.4)puff(p,.20,1,.12);
@@ -279,10 +277,11 @@ function followCam(dt){const sp=Math.hypot(...pl.v);if(look.id<0&&(joy.id>=0||pl
 
 // ---------- 巡游镜头 ----------
 const SHOTS=[
-  {a:[-14,29,142],b:[6,30,134],t:[4,26,-40],t2:[8,30,-90],f:.95},
-  {a:[-60,28,60],b:[-34,24,36],t:[10,16,-30],t2:[24,18,-60],f:.95},
-  {a:[70,60,150],b:[96,70,110],t:[-20,16,-20],t2:[0,20,-60],f:.98},
-  {a:[92,204,-238],b:[128,196,-226],t:[165,176,-318],t2:[165,178,-318],f:.95}];
+  {a:[-12,53,142],b:[6,57,134],t:[2,24,-60],t2:[2,28,-90],f:.90},
+  {a:[2.5,17.2,-9],b:[1.2,17.6,-26],t:[0,24,-90],t2:[0,28,-100],f:1.0},
+  {a:[10.5,17.5,-51],b:[4,19,-45],t:[-8,19,-78],t2:[-4,22,-86],f:1.05},
+  {a:[-90,60,20],b:[-60,66,34],t:[0,34,-120],t2:[0,34,-120],f:.9},
+  {a:[34,62,-112],b:[20,68,-104],t:[-10,16,-40],t2:[0,14,-30],f:1.0}];
 let shot={i:0,t:0};const DUR=11;
 function tourCam(dt,i,u){const s=SHOTS[i],e=u;let p=mix3(s.a,s.b,e),t=mix3(s.t,s.t2,e);p[1]=Math.max(p[1],H(p[0],p[2])+1);cam.p=p;cam.t=t;cam.fov=s.f}
 function setMode(m){if(S.mode==='title')S.departure=S.time;S.mode=m;document.body.dataset.mode=m;$('title').classList.toggle('off',m!='title');shot.t=0;$('fade').style.opacity=0;if(m=='play'){focus=null;blur0()}}
@@ -306,7 +305,7 @@ function update(dt){S.time+=dt;S.frame++;
   if(S.dusk!=S.duskT){const d=S.duskT-S.dusk;S.dusk=Math.abs(d)<dt/2.8?S.duskT:S.dusk+Math.sign(d)*dt/2.8;const m1=U.uM1;palette();U.uM1=m1;if(S.frame%5==0||S.dusk==S.duskT)staticShadow()}
   if(TOWN){townPrev=TOWN.body;animTown(TOWN,S.mode==='title'?0:S.time-(S.departure||0),TOWN.bones);TOWN.inverse=M4.invRigid(TOWN.body)}
   if(TOWN&&S.mode!=='play'&&pl.onTown&&townPrev)pl.p=M4.pt(TOWN.body,pl.anc||M4.pt(M4.invRigid(townPrev),pl.p));
-  for(let i=PUFF.length-1;i>=0;i--)if((PUFF[i].t+=dt)>PUFF[i].L)PUFF.splice(i,1);updateSectors();ambience(dt);petalUpdate(dt,S.mode=='play'?pl.p:cam.p,S.mode=='play'?pl.v:[0,0,0],S.time,0);
+  for(let i=PUFF.length-1;i>=0;i--)if((PUFF[i].t+=dt)>PUFF[i].L)PUFF.splice(i,1);updateSectors();ambience(dt);Folk.update(dt);petalUpdate(dt,S.mode=='play'?pl.p:cam.p,S.mode=='play'?pl.v:[0,0,0],S.time,0);
   if(S.mode=='play'){const y0=pl.yaw;stepPlayer(dt);pl.turn=(lerpAng(y0,pl.yaw,1)-y0)/dt;interact(dt);const v=pl.v,sp=Math.hypot(v[0],v[2]);HERO.animate(dt,{ground:pl.ground,speed:sp,vy:v[1],flying:pl.flying,gliding:pl.glide,bank:pl.bank,turn:pl.turn});HERO.solve(M4.chain(M4.t(...pl.p),M4.ry(pl.yaw)));HERO.cape(dt,pl.onTown&&townPrev?v:v,pl.ground?pl.p[1]:null);followCam(dt);strips(dt);
     $('en').style.strokeDashoffset=(1-pl.en)*207}
   else{shot.t+=dt/DUR;if(shot.t>=1){shot.t=0;shot.i=(shot.i+1)%SHOTS.length}const u=shot.t;$('fade').style.opacity=Math.max(sst(.94,1,u),sst(.05,0,u));tourCam(dt,shot.i,u)}}
